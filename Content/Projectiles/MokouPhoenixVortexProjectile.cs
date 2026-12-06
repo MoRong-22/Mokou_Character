@@ -14,8 +14,8 @@ public sealed class MokouPhoenixVortexProjectile : ModProjectile
     /// <summary>同一敌人的受击间隔；基础伤害由起手时的 MokouSkillBalance 注入。</summary>
     public const int HitInterval = 30;
     public const float PullRange = 240f;
-    private const float Height = 280f;
-    private const float HalfWidth = 170f;
+    private const float Height = NirvanaVortexShape.Height;
+    private const float HalfWidth = NirvanaVortexShape.HalfWidth;
     private float Progress => MathHelper.Clamp(Projectile.ai[0] / MokouPhoenixPossessionSkill.ChantTicks, 0f, 1f);
 
     public override string Texture => "Terraria/Images/MagicPixel";
@@ -23,7 +23,7 @@ public sealed class MokouPhoenixVortexProjectile : ModProjectile
     public override void SetDefaults()
     {
         Projectile.width = 400;
-        Projectile.height = 320;
+        Projectile.height = 520;
         Projectile.friendly = true;
         Projectile.DamageType = DamageClass.Magic;
         Projectile.penetrate = -1;
@@ -36,7 +36,7 @@ public sealed class MokouPhoenixVortexProjectile : ModProjectile
 
     public override bool ShouldUpdatePosition() => false;
     public override bool PreDraw(ref Color lightColor) => false;
-    public override bool? CanDamage() => Progress > 0.015f && Progress < 0.98f ? null : false;
+    public override bool? CanDamage() => NirvanaVortexShape.HasBody(Progress) ? null : false;
 
     public override void AI()
     {
@@ -72,9 +72,11 @@ public sealed class MokouPhoenixVortexProjectile : ModProjectile
         return t * t * (3f - 2f * t);
     }
 
-    private float VisibleHeight => Math.Min(1.03f, 0.015f + 1.085f * Smooth(0f, 2f / 3f, Progress) - 0.025f);
+    private float VisibleHeight => NirvanaVortexShape.VisibleHeight(
+        NirvanaVortexShape.Evaluate(Progress * MokouPhoenixPossessionSkill.ChantTicks / 60f,
+            MokouPhoenixPossessionSkill.ChantTicks / 60f));
 
-    /// <summary>按高度取弯曲的外层焰带包络，伤害范围随轴线扭动，不再停留在直柱上。</summary>
+    /// <summary>按高度取三层火焰最外层的投影包络；外围聚拢火星不参与伤害。</summary>
     private void GetCrossSection(float height, out float x, out float radius)
         => NirvanaVortexShape.CrossSection(height, Progress, MokouPhoenixPossessionSkill.ChantTicks / 60f,
             HalfWidth, out x, out radius);
@@ -83,7 +85,7 @@ public sealed class MokouPhoenixVortexProjectile : ModProjectile
     {
         if (CanDamage() == false) return false;
         Vector2 feet = Projectile.Center + new Vector2(0f, Height * 0.5f);
-        // 8 像素高的横截面拼成腰形碰撞区；尚未形成的上部不会提前命中。
+        // 8 像素高的横截面拼成腰形碰撞区；没有成型的纯火星阶段不会命中。
         float top = feet.Y - Math.Max(0f, VisibleHeight) * Height;
         float from = Math.Max(targetHitbox.Top, top);
         float to = Math.Min(targetHitbox.Bottom, feet.Y + 6f);

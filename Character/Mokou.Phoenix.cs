@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using Mokou_Character.Content.Mokou_Buff;
 using Terraria;
 using Terraria.ID;
@@ -48,6 +48,8 @@ public partial class Mokou
             PhoenixPossessionSkill.HoldPosition();
         else if (IsResurrecting)
             ResurrectionSkill.HoldPosition();
+        else if (IsIgniteDetonating)
+            IgniteSkill.HoldPosition();
         else if (IsSelected)
             SacrificeStrikeSkill.ApplyDashMovement();
     }
@@ -72,6 +74,7 @@ public partial class Mokou
     public override void UpdateDead()
     {
         base.UpdateDead();
+        ClearSelfExplosion();
         nirvanaTimeLeft = 0;
         ResetPassiveRecovery();
         Player.ClearBuff(ModContent.BuffType<PhoenixFormBuff>());

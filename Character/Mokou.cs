@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using CharacterRely.Animation;
 using CharacterRely.Content.ModCharacter;
 using Microsoft.Xna.Framework;
@@ -38,7 +38,7 @@ public partial class Mokou : CharacterLib
 
     public override bool PassiveSkillsEnabled => true;
 
-    /// <summary>注册全部可选技能；四个装配槽保留现有顺序，新传送技能可自行换入。</summary>
+    /// <summary>注册全部可选技能；四个装配槽保留现有顺序，新技能可从可选列表换入。</summary>
     protected override CharacterRely.Content.SkillSystem.Skill[] CreateSkills()
         => new CharacterRely.Content.SkillSystem.Skill[]
         {
@@ -46,7 +46,8 @@ public partial class Mokou : CharacterLib
             new MokouKafuuKaiseyKickSkill(),
             new MokouPhoenixPossessionSkill(),
             new MokouSacrificeStrikeSkill(),
-            new MokouResurrectionSkill()
+            new MokouResurrectionSkill(),
+            new MokouIgniteSkill()
         };
 
     /// <summary>本玩家的交替斜砍与强化双爪技能。</summary>
@@ -62,13 +63,17 @@ public partial class Mokou : CharacterLib
 
     internal bool IsPhoenixChanting => IsSelected && PhoenixPossessionSkill.IsActive;
 
+    /// <summary>点燃及八层自爆；光柱存在期间锁定原地蓄力动作。</summary>
+    public MokouIgniteSkill IgniteSkill => (MokouIgniteSkill)GetSkill(MokouIgniteSkill.SkillId);
+    internal bool IsIgniteDetonating => IsSelected && IgniteSkill.IsChanneling;
+
     /// <summary>不死身的舍身击；后续冲刺次数保存在本玩家的技能实例中。</summary>
     public MokouSacrificeStrikeSkill SacrificeStrikeSkill
         => (MokouSacrificeStrikeSkill)GetSkill(MokouSacrificeStrikeSkill.SkillId);
 
     private bool IsHandSkillActive => ClawSkill.IsPerformingAction;
     private bool IsSkillPoseActive => IsHandSkillActive || KafuuKaiseyKickSkill.IsPerformingAction
-        || IsPhoenixChanting || SacrificeStrikeSkill.IsDashing || IsResurrecting;
+        || IsPhoenixChanting || SacrificeStrikeSkill.IsDashing || IsResurrecting || IsIgniteDetonating;
     
     protected override CharacterRely.Content.SkillSystem.PassiveSkill[]
         CreatePassiveSkills()
@@ -125,6 +130,7 @@ public partial class Mokou : CharacterLib
         UpdateLocomotion();
         _ = VanillaActions;
         UpdatePhoenixWings();
+        IgniteSkill.UpdateChannelPose();
     }
 
     #region 人体自燃
@@ -146,7 +152,6 @@ public partial class Mokou : CharacterLib
 
     private int nirvanaTimeLeft;
     private Vector2 nirvanaPosition;
-    private Asset<Effect> nirvanaVortexEffect;
     internal bool IsNirvana => IsSelected && nirvanaTimeLeft > 0;
 
     /// <summary>是否启用重生与吟唱周围的热浪；关闭后停止请求场景 RT。</summary>
@@ -193,29 +198,9 @@ public partial class Mokou : CharacterLib
             return;
         }
 
-        nirvanaVortexEffect ??= ModContent.Request<Effect>(
-            "Mokou_Character/Assets/Effects/NirvanaVortex",
-            AssetRequestMode.ImmediateLoad);
-
-        // 从本次动画开始计算的秒数
-        float elapsed = PhoenixEffectElapsed;
-        float duration = PhoenixEffectDuration;
-        Effect vortex = nirvanaVortexEffect.Value;
-        Vector3 darkColor = fire_darkColor.ToVector3();
-        Vector3 lightColor = fire_lightColor.ToVector3();
-        SetNirvanaParameters(vortex, elapsed, duration, darkColor, lightColor);
-
-        // 透视柱面的远侧、角色、近侧依次绘制；近侧用实心火焰完整包住角色。
-        const int stormWidth = 340;
-        const int stormHeight = 280;
-        // 热浪在场景绘制结束时统一处理，这里不再抓屏或切换 RT。
-        vortex.Parameters["uLayer"].SetValue(-1f);
-        DrawNirvanaLayer(vortex, stormWidth, stormHeight);
-
+        DrawNirvanaVortexSide(front: false);
         base.DrawCharacter(graphicsDevice);
-
-        vortex.Parameters["uLayer"].SetValue(1f);
-        DrawNirvanaLayer(vortex, stormWidth, stormHeight);
+        DrawNirvanaVortexSide(front: true);
     }
 
     /// <summary>提供本帧热浪参数；场景系统复用原版两张 RT，不在角色绘制中备份整屏。</summary>
@@ -238,57 +223,6 @@ public partial class Mokou : CharacterLib
             Vector2.TransformNormal(new Vector2(0f, height * 0.5f), view).Length());
         return center.X + halfSize.X > 0f && center.X - halfSize.X < Main.screenWidth &&
                center.Y + halfSize.Y > 0f && center.Y - halfSize.Y < Main.screenHeight;
-    }
-
-    /// <summary>旋风前后表面共用本次重生/吟唱的播放时间、暗焰色和亮焰色。</summary>
-    private static void SetNirvanaParameters(Effect effect, float elapsed, float duration, Vector3 darkColor, Vector3 lightColor)
-    {
-        effect.Parameters["uTime"].SetValue(elapsed);
-        effect.Parameters["uDuration"].SetValue(duration);
-        effect.Parameters["uSize"].SetValue(Vector2.One);
-        effect.Parameters["uDarkColor"].SetValue(darkColor);
-        effect.Parameters["uLightColor"].SetValue(lightColor);
-        effect.Parameters["uIntensity"].SetValue(1f);
-        effect.Parameters["uSwirlSpeed"].SetValue(1f);
-    }
-
-    /// <summary>以脚底为锚点绘制一层，不创建额外 RT 或粒子。</summary>
-    private void DrawNirvanaLayer(Effect effect, int width, int height)
-    {
-        Vector2 feet = Player.Bottom - Main.screenPosition;
-        // 留出炸散的空间；UV 换算保持成型时的龙卷尺寸和脚底锚点不变。
-        const int paddingX = 110;
-        const int paddingY = 80;
-        effect.Parameters["uCanvas"].SetValue(new Vector4(
-            (width + paddingX * 2f) / width, (height + paddingY * 2f) / height,
-            -paddingX / (float)width, -paddingY / (float)height));
-
-        Rectangle area = new Rectangle(
-            (int)feet.X - width / 2 - paddingX,
-            (int)feet.Y - height - paddingY,
-            width + paddingX * 2,
-            height + paddingY * 2);
-
-        Main.spriteBatch.Begin(
-            SpriteSortMode.Immediate,
-            BlendState.AlphaBlend,
-            SamplerState.LinearClamp,
-            DepthStencilState.None,
-            RasterizerState.CullNone,
-            effect,
-            Main.GameViewMatrix.TransformationMatrix);
-
-        try
-        {
-            Main.spriteBatch.Draw(
-                TextureAssets.MagicPixel.Value,
-                area,
-                Color.White);
-        }
-        finally
-        {
-            Main.spriteBatch.End();
-        }
     }
 
     /// <summary>将原版手持物品移到前臂末端，返回世界坐标。</summary>
@@ -398,7 +332,7 @@ public partial class Mokou : CharacterLib
 
         #region 涅槃所需
         //防止后面和别的冲突
-        if (IsNirvana || IsPhoenixChanting || IsResurrecting)
+        if (IsNirvana || IsPhoenixChanting || IsResurrecting || IsIgniteDetonating)
         {
             Player.controlLeft = false;
             Player.controlRight = false;
@@ -408,7 +342,7 @@ public partial class Mokou : CharacterLib
             Player.controlUseItem = false; 
             Player.controlUseTile = false; 
         }
-        if (IsResurrecting)
+        if (IsResurrecting || IsIgniteDetonating)
         {
             Player.controlHook = false;
             Player.controlMount = false;

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using CharacterRely.Animation;
 using Microsoft.Xna.Framework;
 using Mokou_Character.Animation;
@@ -16,7 +16,7 @@ public partial class Mokou
     /// <summary>本角色基础动作参数，可调整呼吸、迈步、倾斜、过渡和拍翼速度。</summary>
     public MokouLocomotionSettings LocomotionSettings => locomotionSettings ??= new();
 
-    private bool SuspendLocomotion => IsNirvana || IsPhoenixChanting || IsResurrecting
+    private bool SuspendLocomotion => IsNirvana || IsPhoenixChanting || IsResurrecting || IsIgniteDetonating
         || KafuuKaiseyKickSkill.IsPerformingAction || SacrificeStrikeSkill.IsDashing
         || Player.mount.Active || Player.pulley || Player.grapCount > 0 || Player.CCed;
 

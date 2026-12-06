@@ -2,6 +2,7 @@
 float uTime;
 float uSeed;
 float uActive;
+float uReady;
 float uHovered;
 float uCooldown;
 float2 uCardSize;
@@ -66,14 +67,45 @@ float4 CardPS(float4 tint : COLOR0, float2 uv : TEXCOORD0) : COLOR0
     float heat = saturate(1.0 - outer / max(flameHeight, 1.0));
     float3 fire = lerp(uDarkColor, uLightColor, smoothstep(0.05, 0.9, heat));
     fire = lerp(fire, lerp(uLightColor, float3(1,1,1), 0.48), core * 0.65);
-    float fireAlpha = saturate(tongues * 0.90 + core * 0.78) * uActive;
+    float fireAlpha = saturate(tongues * 0.90 + core * 0.78) * max(uActive, uReady);
     float shadow = (1.0 - smoothstep(-1.0, 5.0, Box(p - float2(2,3), b - 1.0))) * 0.40;
     float alpha = paper + shadow * (1.0 - paper);
     float3 rgb = paperColor * paper + float3(0.025,0.018,0.014) * shadow * (1.0 - paper);
     rgb = fire * fireAlpha + rgb * (1.0 - fireAlpha);
     alpha = fireAlpha + alpha * (1.0 - fireAlpha);
+    // 只有满足自爆条件的这张符卡整张燃烧；普通卡保持原来的纸张和沿边火焰。
+    if (uReady > 0.5)
+    {
+        float stream = Noise(p * float2(0.12, 0.032) + float2(uSeed * 4.1, uTime * 2.8));
+        float heatFull = saturate(n * 0.55 + stream * 0.65);
+        float3 fullFire = lerp(uDarkColor, uLightColor, smoothstep(0.10, 0.80, heatFull));
+        fullFire = lerp(fullFire, lerp(uLightColor, float3(1,1,1), 0.42),
+            smoothstep(0.76, 1.0, heatFull) * 0.55);
+        rgb = lerp(rgb, fullFire, paper * 0.98);
+    }
     float clip = smoothstep(0.0, 2.0, min(min(uv.x, 1.0 - uv.x) * canvas.x,
         min(uv.y, 1.0 - uv.y) * canvas.y));
     return float4(rgb, alpha) * clip * tint;
 }
 technique SpellCard { pass AshAndFlame { PixelShader = compile ps_3_0 CardPS(); } }
+
+// 就绪时替换火符贴图的动态火焰图标；不分配临时贴图或 RT。
+float4 ReadyIconPS(float4 tint : COLOR0, float2 uv : TEXCOORD0) : COLOR0
+{
+    float h = 1.0 - uv.y;
+    float x = uv.x * 2.0 - 1.0;
+    float n = Noise(float2(x * 2.5 + uSeed, h * 3.0 - uTime * 2.9));
+    float fine = Noise(float2(x * 6.0 + n, h * 2.0 - uTime * 4.6));
+    float warp = x + (n - 0.5) * (0.15 + h * 0.45);
+    float width = 0.76 * pow(saturate(1.0 - h), 0.65) + (fine - 0.5) * 0.26;
+    float body = 1.0 - smoothstep(width - 0.12, width + 0.035, abs(warp));
+    float base = smoothstep(0.0, 0.06, h);
+    float tip = 1.0 - smoothstep(0.82 + (n - 0.5) * 0.15, 1.0, h);
+    float core = saturate(1.0 - abs(warp) / max(width, 0.02)) * (1.0 - h * 0.75);
+    float heat = saturate(core * 0.70 + fine * 0.50);
+    float3 color = lerp(uDarkColor, uLightColor, smoothstep(0.10, 0.85, heat));
+    color = lerp(color, lerp(uLightColor, float3(1,1,1), 0.58), smoothstep(0.70, 1.0, core));
+    float alpha = body * base * tip;
+    return float4(color * alpha, alpha) * tint;
+}
+technique ReadyIcon { pass Burning { PixelShader = compile ps_3_0 ReadyIconPS(); } }

@@ -24,7 +24,7 @@ public sealed class MokouClawSkill : CharacterRely.Content.SkillSystem.Skill, IM
     public const float Reach = 80f;
 
     private static readonly SkillInfo skillInfo = new(
-        SkillId, "自伤的火爪", "左、右手交替贴身斜砍，每次留下三道火焰爪痕，攻击身前80像素内的整个范围。人体自燃强化时，改为双手同时交叉斜砍，伤害提高50%。伤害随世界BOSS进度成长，只受魔法与通用伤害加成（通用只计一次）。成功释放时立即消耗10点生命，至少保留1点生命，冷却1秒；整套结束后结算自燃进度与强化回血。",
+        SkillId, "自伤的火爪", "左、右手交替贴身斜砍，每次留下三道火焰爪痕，攻击身前80像素内的整个范围。人体自燃强化时，改为双手同时交叉斜砍，伤害提高50%，不消耗已积攒的自燃值。伤害随世界BOSS进度成长，只受魔法与通用伤害加成（通用只计一次）。成功释放时立即消耗10点生命，至少保留1点生命，冷却1秒；整套结束后结算自燃进度与强化回血。",
         cooldownTicks: 60, durationTicks: SwingTicks + StrikeTick + MokouFlameClawProjectile.Lifetime, cost: 0);
 
     private SpinePlayer animator;
@@ -50,7 +50,7 @@ public sealed class MokouClawSkill : CharacterRely.Content.SkillSystem.Skill, IM
         && !character.HasBlockingSkillAction(this);
 
     protected override bool OnUse()
-        => ((Mokou)Owner).TryUseSkillWithLifeCost(this, LifeCost, BeginCast);
+        => ((Mokou)Owner).TryUseSkillWithLifeCost(this, LifeCost, BeginCast, consumesCombustion: false);
 
     private bool BeginCast(bool empowered)
     {

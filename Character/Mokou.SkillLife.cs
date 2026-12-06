@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Mokou_Character.Skill;
@@ -11,7 +11,8 @@ namespace Mokou_Character.Character;
 public partial class Mokou
 {
     // 每个技能单独记账；不能让后释放的火爪结算仍留在场上的火柱。
-    private sealed record SkillLifeUse(object Key, int Cost, bool Empowered, Color Dark, Color Light);
+    private sealed record SkillLifeUse(object Key, int Cost, bool Empowered, Color Dark, Color Light,
+        bool ConsumesCombustion);
     private Dictionary<object, SkillLifeUse> skillLifeUses;
     private SkillLifeUse startingLifeUse;
     private bool startingSkillLifeUse;
@@ -74,23 +75,26 @@ public partial class Mokou
     public bool CanSpendSkillLife(int amount)
         => amount >= 0 && IsSelected && Player.active && !Player.dead && Player.statLife > amount;
 
-    /// <summary>为指定技能独立记录消耗、强化与焰色。起手成功立即扣血，结束时按同一技能结算。</summary>
-    internal bool TryUseSkillWithLifeCost(CharacterSkill skill, int amount, Func<bool, bool> startSkill)
-        => ReferenceEquals(skill?.Owner, this) && TryBeginSkillLifeUse(skill, amount, startSkill);
+    /// <summary>为指定技能独立记录消耗、强化与焰色。起手成功立即扣血，结束时按同一技能结算。可指定强化不消耗自燃进度。</summary>
+    internal bool TryUseSkillWithLifeCost(CharacterSkill skill, int amount, Func<bool, bool> startSkill,
+        bool consumesCombustion = true, bool allowEmpowerment = true)
+        => ReferenceEquals(skill?.Owner, this) && TryBeginSkillLifeUse(skill, amount, startSkill, consumesCombustion, allowEmpowerment);
 
     /// <summary>兼容旧入口；没有技能标识时只允许独占释放，防止误结算其他技能。</summary>
     public bool TryUseSkillWithLifeCost(int amount, Func<bool, bool> startSkill)
         => (skillLifeUses == null || skillLifeUses.Count == 0) && TryBeginSkillLifeUse(this, amount, startSkill);
 
-    private bool TryBeginSkillLifeUse(object key, int amount, Func<bool, bool> startSkill)
+    private bool TryBeginSkillLifeUse(object key, int amount, Func<bool, bool> startSkill, bool consumesCombustion = true,
+        bool allowEmpowerment = true)
     {
         ArgumentNullException.ThrowIfNull(startSkill);
         if (Main.dedServ || Player.whoAmI != Main.myPlayer || startingSkillLifeUse
             || skillLifeUses?.ContainsKey(key) == true || (key != this && skillLifeUses?.ContainsKey(this) == true)
             || IsResurrecting || !CanSpendSkillLife(amount)) return false;
-        // 一次蓄满只归属第一个成功起手的技能，脱手期间释放别的技能不能重复领取强化。
-        bool empowered = Jintai_Shizen_Hakka_Active && ReservedEmpowerment == null;
-        startingLifeUse = new(key, amount, empowered, GetUnlatchedDarkColor(empowered), GetUnlatchedLightColor(empowered));
+        // 一次只保留一个强化技能；不消耗进度的火爪结束后仍可再次触发强化。
+        bool empowered = allowEmpowerment && Jintai_Shizen_Hakka_Active && ReservedEmpowerment == null;
+        startingLifeUse = new(key, amount, empowered, GetUnlatchedDarkColor(empowered), GetUnlatchedLightColor(empowered),
+            consumesCombustion);
         startingSkillLifeUse = true;
         try
         {
@@ -101,6 +105,23 @@ public partial class Mokou
             return true;
         }
         finally { startingLifeUse = null; startingSkillLifeUse = false; }
+    }
+
+    /// <summary>服务器明确拒绝释放时撤销本次预扣；不累计自燃，不触发强化回血。</summary>
+    internal void CancelSkillLifeUse(CharacterSkill skill)
+    {
+        if (skillLifeUses == null || !skillLifeUses.Remove(skill, out var use)) return;
+        if (use.Empowered && ReservedEmpowerment == null)
+        {
+            Jintai_Shizen_Hakka_Life = MathHelper.Clamp(Jintai_Shizen_Hakka_Life + nextCombustionLife,
+                0f, SpontaneousCombustionLifeRequired);
+            nextCombustionLife = 0f;
+        }
+        if (Player.active && !Player.dead && Player.statLife > 0)
+        {
+            Player.statLife = Math.Min(Player.statLifeMax2, Player.statLife + use.Cost);
+            SyncCurrentLife();
+        }
     }
 
     /// <summary>连段追加扣血仅累计到发起连段的技能，保持该技能最初的强化和颜色。</summary>
@@ -152,7 +173,10 @@ public partial class Mokou
         }
         if (use.Empowered)
         {
-            Jintai_Shizen_Hakka_Life = MathHelper.Clamp(nextCombustionLife + use.Cost, 0f, SpontaneousCombustionLifeRequired);
+            // 火爪保留旧进度；其他强化技能仍清除旧进度，再计入期间的生命消耗。
+            float retainedLife = use.ConsumesCombustion ? 0f : Jintai_Shizen_Hakka_Life;
+            Jintai_Shizen_Hakka_Life = MathHelper.Clamp(retainedLife + nextCombustionLife + use.Cost,
+                0f, SpontaneousCombustionLifeRequired);
             nextCombustionLife = 0f;
             RestoreLifeDirect(EmpoweredSkillHealing);
         }

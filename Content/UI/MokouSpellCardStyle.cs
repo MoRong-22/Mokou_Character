@@ -1,9 +1,10 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using CharacterRely.Content.SkillSystem;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Mokou_Character.Character;
+using Mokou_Character.Skill;
 using ReLogic.Content;
 using ReLogic.Graphics;
 using Terraria;
@@ -47,7 +48,8 @@ internal sealed class MokouSpellCardStyle : ISkillBarStyle
             drawing.Draw(context.SpriteBatch, MokouSpellCardLayout.Center(context.Bounds, slot),
                 MokouSpellCardLayout.CardSize, MokouSpellCardLayout.Rotation(slot), context.TransformMatrix,
                 Main.GlobalTimeWrappedHourly, skill?.IsActive == true, context.HoveredSlot == slot,
-                cooldown, character.fire_darkColor, character.fire_lightColor, slot);
+                cooldown, character.fire_darkColor, character.fire_lightColor, slot,
+                ready: skill is MokouIgniteSkill { IsDetonationReady: true });
             DrawContents(context, slot, skill, character.fire_lightColor);
         }
     }
@@ -70,7 +72,11 @@ internal sealed class MokouSpellCardStyle : ISkillBarStyle
         else
         {
             // 未登记的技能可用自己的图标，保留名称；空槽不会伪装成任何内置技能。
-            if (!string.IsNullOrEmpty(skill?.IconPath))
+            if (skill is MokouIgniteSkill { IsDetonationReady: true } && context.Character is Mokou owner)
+                drawing.DrawReadyIcon(context.SpriteBatch,
+                    MokouSpellCardLayout.ToUI(context.Bounds, slot, new Vector2(0, -23)),
+                    MokouSpellCardLayout.Rotation(slot), context.TransformMatrix, owner.fire_darkColor, owner.fire_lightColor);
+            else if (!string.IsNullOrEmpty(skill?.IconPath))
             {
                 if (!customIcons.TryGetValue(skill.IconPath, out var icon))
                     customIcons.Add(skill.IconPath, icon = ModContent.Request<Texture2D>(skill.IconPath, AssetRequestMode.ImmediateLoad));
@@ -80,7 +86,18 @@ internal sealed class MokouSpellCardStyle : ISkillBarStyle
             }
             else
                 Text(context, slot, skill == null ? "＋" : "符", new Vector2(0, -23), 0.95f, 46, ink * (cooling ? 0.2f : 1f));
-            Text(context, slot, skill?.Name ?? "未装配", new Vector2(0, 21), 0.61f, 62, ink);
+            if (skill is MokouIgniteSkill ignite)
+            {
+                // 长名称在卡面分行，悬浮介绍仍显示完整技能名。
+                if (ignite.IsDetonationReady)
+                {
+                    Text(context, slot, "这种世道赶紧", new Vector2(0, 13), 0.45f, 64, ink);
+                    Text(context, slot, "烧个精光吧！", new Vector2(0, 29), 0.45f, 64, ink);
+                }
+                else Text(context, slot, skill.Name, new Vector2(0, 21), 0.61f, 62, ink);
+                Text(context, slot, MokouIgniteSkill.LifeCost + " HP", new Vector2(3, 49), 0.40f, 49, new Color(130, 75, 46));
+            }
+            else Text(context, slot, skill?.Name ?? "未装配", new Vector2(0, 21), 0.61f, 62, ink);
         }
         if (cooling)
             Text(context, slot, (skill.CooldownRemaining / 60f).ToString("0.0"), new Vector2(0, -20), 0.92f, 60, new Color(91, 43, 30));

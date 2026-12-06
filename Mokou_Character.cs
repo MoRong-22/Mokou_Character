@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using CharacterRely;
 using CharacterRely.Content.ModCharacter;
 using Mokou_Character.Character;
@@ -7,6 +7,8 @@ using Terraria.ModLoader;
 
 namespace Mokou_Character
 {
+	/*TODO : 使用部分技能可以积攒一种值 该值为妹红自爆所需的消耗值 程度会在妹红身上体现出来（体现程度为身上发光以及闪烁的小火苗）
+	 使用自爆型技能的时候 根据技能效果消耗对应层数可以获得不同的效果*/
 	/// <summary>妹红角色模组入口，负责初始化角色库并转交联机数据包。</summary>
 	public class Mokou_Character : Mod
 	{
@@ -25,6 +27,18 @@ namespace Mokou_Character
 			if (messageType == CharacterRelyLibrary.PacketId)
 			{
 				CharacterRelyLibrary.HandlePacket(reader, whoAmI);
+				return;
+			}
+
+			if (messageType == Mokou.SelfExplosionPacket)
+			{
+				Mokou.ReceiveSelfExplosion(reader);
+				return;
+			}
+
+			if (messageType is IgniteDetonation.RequestPacket or IgniteDetonation.ResultPacket)
+			{
+				IgniteDetonation.Handle(this, messageType, reader, whoAmI);
 				return;
 			}
 
