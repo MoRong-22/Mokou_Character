@@ -16,10 +16,13 @@ namespace Mokou_Character.Skill;
 public sealed class MokouFlameClawProjectile : ModProjectile
 {
     public const int Lifetime = 22;
-    private const int SweepTicks = 5;
+    internal const int OrbitLifetime = 13;
+    private int SweepTicks => Orbit ? 3 : 5;
+    private bool Orbit => Projectile.ai[2] == 1f;
+    private int VisualLifetime => Orbit ? OrbitLifetime : Lifetime;
     private Asset<Effect> clawEffect;
     private Color darkColor, lightColor;
-    private float Age => Lifetime - Projectile.timeLeft;
+    private float Age => Math.Max(0, VisualLifetime - Projectile.timeLeft);
     private float Reveal => MokouSkillMotion.Smooth((Age + 1) / SweepTicks);
     private bool BothHands => Projectile.ai[0] == 2;
     private Vector2 Forward => Projectile.velocity.SafeNormalize(Vector2.UnitX);
@@ -57,7 +60,25 @@ public sealed class MokouFlameClawProjectile : ModProjectile
     }
     public override bool? CanDamage() => Age < SweepTicks ? null : false;
     public override bool? Colliding(Rectangle projHitbox, Rectangle targetHitbox)
-        => MokouSkillMotion.InFrontArea(Projectile.Center, Forward, MokouClawSkill.Reach, targetHitbox);
+        => Orbit ? InOrbitSector(targetHitbox)
+            : MokouSkillMotion.InFrontArea(Projectile.Center, Forward, MokouClawSkill.Reach, targetHitbox);
+
+    private bool InOrbitSector(Rectangle target)
+    {
+        const float halfAngle = MathHelper.Pi / 7f;
+        Vector2 center = Projectile.Center;
+        Vector2 closest = Vector2.Clamp(center, target.TopLeft(), target.BottomRight()) - center;
+        const float reach = MokouClawSkill.Reach;
+        if (closest.LengthSquared() > reach * reach) return false;
+        Vector2 axis = Forward;
+        if (Vector2.Dot(closest, axis) >= closest.Length() * MathF.Cos(halfAngle)) return true;
+        // 矩形可能跨过扇形边线，虽然离中心最近的点在扇形外。
+        float point = 0f;
+        return Collision.CheckAABBvLineCollision(target.TopLeft(), target.Size(), center,
+                center + axis.RotatedBy(halfAngle) * reach, 1f, ref point)
+            || Collision.CheckAABBvLineCollision(target.TopLeft(), target.Size(), center,
+                center + axis.RotatedBy(-halfAngle) * reach, 1f, ref point);
+    }
 
     private Vector2 Point(int hand, int lane, float t)
         => MokouSkillMotion.ClawPoint(Projectile.Center, Forward, Projectile.ai[1] < 0 ? -1 : 1,
@@ -65,13 +86,14 @@ public sealed class MokouFlameClawProjectile : ModProjectile
 
     public override void AI()
     {
+        if (Orbit && Projectile.timeLeft > OrbitLifetime) Projectile.timeLeft = OrbitLifetime;
         if (Main.dedServ) return;
         Color dark = darkColor, light = this.lightColor;
-        Lighting.AddLight(Projectile.Center + Forward * (MokouClawSkill.Reach * 0.5f), light.ToVector3() * (Projectile.timeLeft / (float)Lifetime));
+        Lighting.AddLight(Projectile.Center + Forward * (MokouClawSkill.Reach * 0.5f), light.ToVector3() * (Projectile.timeLeft / (float)VisualLifetime));
         if (Age >= SweepTicks) return;
         int first = BothHands ? 0 : (int)Projectile.ai[0], last = BothHands ? 1 : first;
         for (int hand = first; hand <= last; hand++)
-            for (int lane = 0; lane < 3; lane++)
+            for (int lane = Orbit ? 1 : 0; lane < (Orbit ? 2 : 3); lane++)
             {
                 float t = MathHelper.Lerp(MokouSkillMotion.Smooth(Age / SweepTicks), Reveal, Main.rand.NextFloat());
                 Vector2 tangent = (Point(hand, lane, Math.Min(1, t + 0.01f)) - Point(hand, lane, Math.Max(0, t - 0.01f)))
@@ -88,7 +110,7 @@ public sealed class MokouFlameClawProjectile : ModProjectile
         Effect effect = clawEffect.Value;
         effect.CurrentTechnique = effect.Techniques["Claw"];
         effect.Parameters["uTime"].SetValue((float)Main.GlobalTimeWrappedHourly);
-        effect.Parameters["uOpacity"].SetValue(Math.Clamp(Projectile.timeLeft / (float)(Lifetime - SweepTicks), 0, 1));
+        effect.Parameters["uOpacity"].SetValue(Math.Clamp(Projectile.timeLeft / (float)(VisualLifetime - SweepTicks), 0, 1));
         effect.Parameters["uReveal"].SetValue(Reveal);
         effect.Parameters["uDarkColor"].SetValue(dark.ToVector3());
         effect.Parameters["uLightColor"].SetValue(light.ToVector3());

@@ -1,15 +1,12 @@
-﻿using System;
+﻿using Mokou_Character.Animation;
 using CharacterRely.Content.SkillSystem;
-using Microsoft.Xna.Framework;
 using Mokou_Character.Character;
-using Mokou_Character.SkillVisuals;
 using Terraria;
 using Terraria.ID;
-using Terraria.ModLoader;
 
 namespace Mokou_Character.Skill;
 
-/// <summary>点燃：普通时投掷火符；积满八点后改为消耗八点释放冲天自爆。</summary>
+/// <summary>着火符：普通时投掷火符；积满八点后改为消耗八点释放冲天自爆。</summary>
 public sealed partial class MokouIgniteSkill : CharacterRely.Content.SkillSystem.Skill, IMokouActionSkill
 {
     public const string SkillId = "ignite_talisman";
@@ -24,9 +21,9 @@ public sealed partial class MokouIgniteSkill : CharacterRely.Content.SkillSystem
     /// <summary>显示名称随层数切换；释放中的光柱保留本次名称，直到结束。</summary>
     public bool IsDetonationReady => detonating || Owner is Mokou c && c.SelfExplosionStacks >= DetonationStacks;
     public override string Name => IsDetonationReady ? DetonationName : base.Name;
-    public bool IsPerformingAction => awaitingConfirmation || IsChanneling;
+    public bool IsPerformingAction => IsThrowing || awaitingConfirmation || IsChanneling;
 
-    public MokouIgniteSkill() : base(new SkillInfo(SkillId, "点燃",
+    public MokouIgniteSkill() : base(new SkillInfo(SkillId, "着火符",
         "每次释放立即消耗50生命，至少保留1生命，冷却1秒。沿鼠标方向掷出火符，贴到敌怪后使其燃烧5秒。" +
         "落地火符保留10秒，自己拾取获得1点自爆点数，持有点数时照亮周围。" +
         "自爆点数达到8点后，同一技能改为「这种世道赶紧烧个精光吧！」：消耗8点，原地沉身蓄力5秒，期间无法移动或使用物品；上下贯穿自身的光柱同步持续5秒，左右各覆盖五个玩家身位。" +
@@ -52,7 +49,7 @@ public sealed partial class MokouIgniteSkill : CharacterRely.Content.SkillSystem
         visualRemaining = 0;
         bool accepted = character.TryUseSkillWithLifeCost(this, LifeCost, empowered =>
         {
-            if (!detonating) return ThrowTalisman();
+            if (!detonating) return BeginThrow();
             if (Main.netMode == NetmodeID.MultiplayerClient)
             {
                 awaitingConfirmation = true;
@@ -69,30 +66,35 @@ public sealed partial class MokouIgniteSkill : CharacterRely.Content.SkillSystem
         return accepted;
     }
 
-    private bool ThrowTalisman()
-    {
-        Vector2 origin = Player.MountedCenter;
-        Vector2 velocity = IgniteTalismanMotion.Launch(origin, Main.MouseWorld, Player.direction);
-        int index = Projectile.NewProjectile(Player.GetSource_FromThis("CharacterSkill:" + Id),
-            origin, velocity, ModContent.ProjectileType<MokouIgniteTalismanProjectile>(), 0, 0f, Player.whoAmI);
-        return (uint)index < Main.maxProjectiles && Main.projectile[index].active;
-    }
-
     protected override void UpdateActive()
     {
+        if (!detonating)
+        {
+            var character = (Mokou)Owner;
+            if (Player.dead || !character.IsSelected || character.IsNirvana || Player.CCed)
+                End(interrupted: true);
+            else if (ElapsedTicks == MokouTalismanThrowPose.ReleaseTick && !ReleaseTalisman())
+            {
+                character.CancelSkillLifeUse(this);
+                End(interrupted: true);
+            }
+            else if (ElapsedTicks >= MokouTalismanThrowPose.Duration)
+                End();
+            return;
+        }
         if (awaitingConfirmation)
         {
             // 只有服务器明确拒绝才退款；超时不重复请求，避免一发自爆扣两次层数。
             if (--confirmationRemaining <= 0) End(interrupted: true);
             return;
         }
-        if (detonating && (Player.dead || !((Mokou)Owner).IsSelected || ((Mokou)Owner).IsNirvana))
+        if (Player.dead || !((Mokou)Owner).IsSelected || ((Mokou)Owner).IsNirvana)
         {
             End(interrupted: true);
             return;
         }
         // 光柱先结束时立即解除动作；正常结束共用光柱的五秒寿命。
-        if (!detonating || channelWasAttached && !IsChanneling || --visualRemaining <= 0) End();
+        if (channelWasAttached && !IsChanneling || --visualRemaining <= 0) End();
     }
 
     internal void ReceiveDetonationResult(int requestSerial, bool accepted)
@@ -110,6 +112,7 @@ public sealed partial class MokouIgniteSkill : CharacterRely.Content.SkillSystem
 
     protected override void OnEnd(bool interrupted)
     {
+        ClearThrowPose();
         StopChannel();
         // 强化和颜色持续锁定到光柱结束，不在生成弹幕的当帧提前清空。
         (Owner as Mokou)?.CompleteSkillLifeUse(this);

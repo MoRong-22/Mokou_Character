@@ -2,6 +2,7 @@ using Microsoft.Xna.Framework;
 using Mokou_Character.Character;
 using Terraria;
 using Terraria.ID;
+using Terraria.ModLoader;
 using CharacterRely.Content.SkillSystem;
 
 namespace Mokou_Character.Skill;
@@ -33,12 +34,11 @@ public sealed class MokouResurrectionSkill : CharacterRely.Content.SkillSystem.S
     protected override bool OnUse()
     {
         bool map = Main.mapFullscreen;
-        if (map && (!Main.mapReady || !Main.mapEnabled || Main.mapFullscreenScale <= 0f)) return false;
-        targetCenter = map
-            ? ResurrectionRules.MapToWorld(new Vector2(PlayerInputMouseX, PlayerInputMouseY),
-                new Vector2(Terraria.GameInput.PlayerInput.RealScreenWidth, Terraria.GameInput.PlayerInput.RealScreenHeight),
-                Main.mapFullscreenPos, Main.mapFullscreenScale)
-            : Main.MouseWorld;
+        if (map)
+        {
+            if (!ModContent.GetInstance<ResurrectionMapTargetSystem>().TryGetTarget(out targetCenter)) return false;
+        }
+        else targetCenter = Main.MouseWorld;
         // 联机远端地图可能尚未下载，最终碰撞检测交给服务器；单机先检查，失败不进冷却。
         if (!ResurrectionTeleport.WithinWorld(targetCenter)) return false;
         if (Main.netMode == NetmodeID.SinglePlayer
@@ -60,10 +60,6 @@ public sealed class MokouResurrectionSkill : CharacterRely.Content.SkillSystem.S
         if (map) Main.mapFullscreen = false;
         return true;
     }
-
-    // Mouse.GetState 是原始窗口坐标，避免 ProcessTriggers 中 Main.mouseX 受世界缩放影响。
-    private static int PlayerInputMouseX => Microsoft.Xna.Framework.Input.Mouse.GetState().X;
-    private static int PlayerInputMouseY => Microsoft.Xna.Framework.Input.Mouse.GetState().Y;
 
     protected override void UpdateActive()
     {

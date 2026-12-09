@@ -39,6 +39,13 @@ internal static class NirvanaVortexShape
         return new Frame(elapsed, p, spin, Smooth(0.12f, FormationEnd, p), expansion, burst);
     }
 
+    internal static Frame EvaluateOverdrive(float elapsed, float duration)
+    {
+        Frame frame = Evaluate(elapsed, duration);
+        return frame with { Time = elapsed * 1.8f, Spin = 5f + frame.Spin * 2.2f,
+            Formation = Smooth(0f, 0.10f, elapsed) };
+    }
+
     /// <summary>随高度轻微摆动，脚底锚定；对应 FX 中的 Center。</summary>
     internal static float Center(float height, float spin)
     {
@@ -103,14 +110,11 @@ internal static class NirvanaVortexShape
         return 0.98f * CameraDistance / (CameraDistance - outerRadius * MathF.Sqrt(2.2f));
     }
 
-    internal static void CrossSection(float height, float progress, float duration, float halfWidth,
-        out float center, out float radius)
+    internal static void CrossSection(float height, Frame frame, float size, out float center, out float radius)
     {
-        Frame frame = Evaluate(progress * duration, duration);
-        float unit = halfWidth / HalfWidth * PixelsPerUnit;
+        float unit = size * PixelsPerUnit;
         center = Center(height, frame.Spin) * unit;
         radius = 0f;
-        if (!HasBody(progress)) return;
         float r = 0.5f * frame.Expansion;
         float maxDepth = r * MathF.Sqrt(2.2f);
         float screenY = height * HalfHeight * 2f;

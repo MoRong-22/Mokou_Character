@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using CharacterRely.Animation;
 using CharacterRely.Content.ModCharacter;
 using Microsoft.Xna.Framework;
@@ -47,7 +47,9 @@ public partial class Mokou : CharacterLib
             new MokouPhoenixPossessionSkill(),
             new MokouSacrificeStrikeSkill(),
             new MokouResurrectionSkill(),
-            new MokouIgniteSkill()
+            new MokouIgniteSkill(),
+            new MokouSacrificeReflectionSkill(),
+            new MokouBirdSnipeSkill()
         };
 
     /// <summary>本玩家的交替斜砍与强化双爪技能。</summary>
@@ -61,9 +63,9 @@ public partial class Mokou : CharacterLib
     public MokouPhoenixPossessionSkill PhoenixPossessionSkill
         => (MokouPhoenixPossessionSkill)GetSkill(MokouPhoenixPossessionSkill.SkillId);
 
-    internal bool IsPhoenixChanting => IsSelected && PhoenixPossessionSkill.IsActive;
+    internal bool IsPhoenixChanting => IsSelected && PhoenixPossessionSkill.IsChanting;
 
-    /// <summary>点燃及八层自爆；光柱存在期间锁定原地蓄力动作。</summary>
+    /// <summary>着火符及八层自爆；光柱存在期间锁定原地蓄力动作。</summary>
     public MokouIgniteSkill IgniteSkill => (MokouIgniteSkill)GetSkill(MokouIgniteSkill.SkillId);
     internal bool IsIgniteDetonating => IsSelected && IgniteSkill.IsChanneling;
 
@@ -71,9 +73,12 @@ public partial class Mokou : CharacterLib
     public MokouSacrificeStrikeSkill SacrificeStrikeSkill
         => (MokouSacrificeStrikeSkill)GetSkill(MokouSacrificeStrikeSkill.SkillId);
 
+    private MokouBirdSnipeSkill BirdSnipeSkill => GetSkill(MokouBirdSnipeSkill.SkillId) as MokouBirdSnipeSkill;
+
     private bool IsHandSkillActive => ClawSkill.IsPerformingAction;
     private bool IsSkillPoseActive => IsHandSkillActive || KafuuKaiseyKickSkill.IsPerformingAction
-        || IsPhoenixChanting || SacrificeStrikeSkill.IsDashing || IsResurrecting || IsIgniteDetonating;
+        || IsPhoenixChanting || SacrificeStrikeSkill.IsDashing || IsResurrecting || IsIgniteDetonating
+        || IgniteSkill.IsThrowing || ReflectionSkill?.IsPerformingAction == true || BirdSnipeSkill?.IsPerformingAction == true;
     
     protected override CharacterRely.Content.SkillSystem.PassiveSkill[]
         CreatePassiveSkills()
@@ -131,6 +136,9 @@ public partial class Mokou : CharacterLib
         _ = VanillaActions;
         UpdatePhoenixWings();
         IgniteSkill.UpdateChannelPose();
+        IgniteSkill.UpdateThrowPose();
+        ReflectionSkill?.UpdatePose();
+        BirdSnipeSkill?.UpdatePose();
     }
 
     #region 人体自燃
@@ -192,7 +200,7 @@ public partial class Mokou : CharacterLib
     public override void DrawCharacter(GraphicsDevice graphicsDevice)
     {
         if (DrawResurrectionBody(graphicsDevice)) return;
-        if ((!IsNirvana && !IsPhoenixChanting) || Main.dedServ || Player.dead)
+        if ((!IsNirvana && !IsPhoenixChanting && ActiveOverdrive == null) || Main.dedServ || Player.dead)
         {
             base.DrawCharacter(graphicsDevice);
             return;

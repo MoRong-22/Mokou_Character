@@ -1,4 +1,4 @@
-﻿Keybinds: {
+Keybinds: {
 	SkillSlot1.DisplayName: Skill Slot1
 	SkillSlot2.DisplayName: Skill Slot2
 	SkillSlot3.DisplayName: Skill Slot3
@@ -26,7 +26,9 @@ Items: {
 }
 
 Projectiles: {
-	MokouIgniteTalismanProjectile.DisplayName: 点燃火符
+	MokouBirdSnipeProjectile.DisplayName: 鸟狙
+	MokouReflectionFlameProjectile.DisplayName: 舍身之反射
+	MokouIgniteTalismanProjectile.DisplayName: 着火符
 	MokouIgniteExplosionProjectile.DisplayName: 这种世道赶紧烧个精光吧！
 	MokouFlameClawProjectile.DisplayName: Mokou Flame Claw Projectile
 	MokouKafuuKaiseyKickProjectile.DisplayName: 凯风快晴飞踢
@@ -37,4 +39,5 @@ Projectiles: {
 	MokouSacrificeChargeProjectile.DisplayName: Mokou Sacrifice Charge Projectile
 	MokouSacrificeFlameProjectile.DisplayName: Mokou Sacrifice Flame Projectile
 	MokouResurrectionFlameProjectile.DisplayName: Mokou Resurrection Flame Projectile
+	MokouPhoenixWingProjectile.DisplayName: Mokou Phoenix Wing Projectile
 }

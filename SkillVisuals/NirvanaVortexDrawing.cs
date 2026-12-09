@@ -12,7 +12,7 @@ internal static class NirvanaVortexDrawing
     private static readonly float[] ShellRadii = { 0.5f, 0.39f, 0.27f };
 
     internal static void DrawSide(SpriteBatch batch, Effect effect, Texture2D noise, Texture2D spark,
-        Texture2D pixel, Vector2 feet, Matrix view, NirvanaVortexShape.Frame frame, Color dark, Color light, bool front)
+        Texture2D pixel, Vector2 feet, Matrix view, NirvanaVortexShape.Frame frame, Color dark, Color light, bool front, float size = 1f, bool gather = true)
     {
         if (frame.Progress <= 0f || frame.Progress >= 1f) return;
         GraphicsDevice device = batch.GraphicsDevice;
@@ -21,7 +21,7 @@ internal static class NirvanaVortexDrawing
         try
         {
             // 后面的火星先画，前面的余烬最后画，玩家可以插在两次调用之间。
-            if (!front) DrawSparks(batch, spark, feet, view, frame, dark, light, front);
+            if (!front && (gather || frame.Burst > 0f)) DrawSparks(batch, spark, feet, view, frame, dark, light, front, size);
             if (frame.Formation > 0f)
             {
                 effect.Parameters["uNoiseTexture"].SetValue(noise);
@@ -36,7 +36,8 @@ internal static class NirvanaVortexDrawing
                 effect.Parameters["uLightColor"].SetValue(light.ToVector3());
                 effect.Parameters["uCanvas"].SetValue(new Vector4(Width / 340f, Height / 280f,
                     (170f - Width / 2f) / 340f, (280f - TopOffset) / 280f));
-                Rectangle area = new((int)feet.X - Width / 2, (int)feet.Y - TopOffset, Width, Height);
+                Rectangle area = new((int)(feet.X - Width * size * 0.5f), (int)(feet.Y - TopOffset * size),
+                    (int)(Width * size), (int)(Height * size));
                 batch.Begin(SpriteSortMode.Immediate, BlendState.AlphaBlend, SamplerState.LinearClamp,
                     DepthStencilState.None, RasterizerState.CullNone, effect, view);
                 try
@@ -51,7 +52,7 @@ internal static class NirvanaVortexDrawing
                 }
                 finally { batch.End(); }
             }
-            if (front) DrawSparks(batch, spark, feet, view, frame, dark, light, front);
+            if (front && (gather || frame.Burst > 0f)) DrawSparks(batch, spark, feet, view, frame, dark, light, front, size);
         }
         finally
         {
@@ -61,7 +62,7 @@ internal static class NirvanaVortexDrawing
     }
 
     private static void DrawSparks(SpriteBatch batch, Texture2D texture, Vector2 feet, Matrix view,
-        NirvanaVortexShape.Frame frame, Color dark, Color light, bool front)
+        NirvanaVortexShape.Frame frame, Color dark, Color light, bool front, float modelScale)
     {
         if (frame.Progress >= NirvanaVortexShape.FormationEnd && frame.Burst <= 0f) return;
         batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.LinearClamp,
@@ -74,7 +75,7 @@ internal static class NirvanaVortexDrawing
             {
                 bool visible = Point(i, frame, burst, out Vector3 head, out float opacity, out float size);
                 if (!visible || opacity < 0.001f) continue;
-                Vector2 position = feet + NirvanaVortexShape.Project(head, frame.Spin);
+                Vector2 position = feet + NirvanaVortexShape.Project(head, frame.Spin) * modelScale;
                 // 尾部也按各自深度分前后，过风眼时不会整条轨迹突然换层。
                 Vector3 previous = head;
                 for (int tail = 1; tail <= 5; tail++)
@@ -87,8 +88,8 @@ internal static class NirvanaVortexDrawing
                     if (!Point(i, past, burst, out Vector3 point, out _, out _)) break;
                     if (((point.Z + previous.Z) >= 0f) == front)
                     {
-                        Vector2 from = feet + NirvanaVortexShape.Project(point, frame.Spin);
-                        Vector2 to = feet + NirvanaVortexShape.Project(previous, frame.Spin);
+                        Vector2 from = feet + NirvanaVortexShape.Project(point, frame.Spin) * modelScale;
+                        Vector2 to = feet + NirvanaVortexShape.Project(previous, frame.Spin) * modelScale;
                         float alpha = opacity * (1f - tail / 6f) * 0.62f;
                         DrawStreak(batch, texture, from, to, size * 0.65f,
                             Color.Lerp(dark, light, 0.65f) * alpha);

@@ -29,9 +29,11 @@ public partial class Mokou
             return;
         }
 
-        passiveRecoveryUnits += passiveRecoveryPerSecond * (IsPhoenixForm ? 2 : 1);
-        int amount = passiveRecoveryUnits / 60;
-        passiveRecoveryUnits %= 60;
+        // 每点生命120单位，保留1.5倍产生的半点余数。
+        int healthMultiplier = MokouRecoveryMath.HealthMultiplierHalves(Player.statLife, Player.statLifeMax2);
+        passiveRecoveryUnits += passiveRecoveryPerSecond * (IsPhoenixForm ? 2 : 1) * healthMultiplier;
+        int amount = passiveRecoveryUnits / MokouRecoveryMath.UnitsPerLife;
+        passiveRecoveryUnits %= MokouRecoveryMath.UnitsPerLife;
         if (amount > 0 && RestoreLifeDirect(amount) > 0) SyncCurrentLife();
     }
 

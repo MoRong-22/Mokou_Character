@@ -1,9 +1,11 @@
 using System;
+using System.IO;
 using CharacterRely.Animation;
 using CharacterRely.Content.SkillSystem;
 using Microsoft.Xna.Framework;
 using Mokou_Character.Character;
 using Terraria;
+using Terraria.ID;
 using Terraria.ModLoader;
 
 namespace Mokou_Character.Skill;
@@ -16,7 +18,20 @@ public sealed class MokouPhoenixPossessionSkill : CharacterRely.Content.SkillSys
     public const int LifeCost = 200;
     public const int ChantTicks = 3 * 60;
     public const int CooldownTicks = 45 * 60;
-    public bool IsPerformingAction => IsActive;
+    public const int OverdriveStackCost = 4;
+    internal const int OverdriveTicks = 120;
+    internal const byte OverdriveRequestPacket = 8, OverdriveResultPacket = 9;
+    private bool finishedChant, overdriveApproved, overdrivePending;
+    private int overdriveRequest, vortexIdentity;
+    private ulong nextServerApproval;
+    internal bool IsChanting => IsActive && !finishedChant;
+    public bool IsPerformingAction => IsChanting;
+    // 起手扣层后按本次施法状态显示图标，联机等待确认时也保持旋风。
+    internal bool ShowOverdriveIcon => IsActive
+        ? overdriveApproved || overdrivePending
+        : Owner is Mokou character && character.SelfExplosionStacks >= OverdriveStackCost;
+    private bool OwnsVortex => vortex is { active: true } && vortex.identity == vortexIdentity
+        && vortex.owner == Player.whoAmI && vortex.ModProjectile is MokouPhoenixVortexProjectile;
     private SpinePlayer animator;
     private Vector2 chantPosition;
     private int chantDirection;
@@ -24,8 +39,8 @@ public sealed class MokouPhoenixPossessionSkill : CharacterRely.Content.SkillSys
 
     public MokouPhoenixPossessionSkill() : base(new SkillInfo(
         SkillId, "不死鸟附体",
-        "原地吟唱 3 秒，龙卷每0.5秒伤害接触的敌人，并吸附附近可被击退的敌人。伤害随世界BOSS进度成长，只受魔法与通用伤害加成（通用只计一次）。完成后获得不死鸟形态，持续 30 秒：独立回血翻倍，飞行时间无限，并展开火焰翅膀。成功释放时立即消耗200点生命，至少保留1点生命；吟唱结束后结算自燃进度与强化回血，冷却45秒。",
-        cooldownTicks: CooldownTicks, durationTicks: ChantTicks, maxCount: 1, cost: 0)) { }
+        "原地吟唱 3 秒，龙卷每0.5秒伤害接触的敌人，并吸附附近可被击退的敌人。伤害随世界BOSS进度成长，只受魔法与通用伤害加成（通用只计一次）。持有至少4层自爆值时，起手消耗4层，普通龙卷结束后炸气并出现持续2秒的高速大龙卷。吟唱完成后获得不死鸟形态，持续 30 秒：独立回血翻倍，飞行时间无限，并展开火焰翅膀。成功释放时立即消耗200点生命，至少保留1点生命；龙卷全部结束后结算自燃进度与强化回血，冷却45秒。",
+        cooldownTicks: CooldownTicks, durationTicks: ChantTicks + OverdriveTicks + 1, maxCount: 1, cost: 0)) { }
 
     protected override bool CanUse()
         => !Main.dedServ && Player.whoAmI == Main.myPlayer && !Player.CCed
@@ -40,6 +55,7 @@ public sealed class MokouPhoenixPossessionSkill : CharacterRely.Content.SkillSys
     private bool BeginCast(bool empowered)
     {
         var character = (Mokou)Owner;
+        finishedChant = overdriveApproved = overdrivePending = false;
         animator = character.Animator;
         chantPosition = Player.position;
         chantDirection = Player.direction;
@@ -55,16 +71,39 @@ public sealed class MokouPhoenixPossessionSkill : CharacterRely.Content.SkillSys
             0f, Player.whoAmI);
         vortex = (uint)index < (uint)Main.maxProjectiles ? Main.projectile[index] : null;
         // 生成失败时不消耗生命或强化；本方法内不会推进游戏帧。
-        if (vortex == null || !vortex.active)
+        vortexIdentity = vortex?.identity ?? -1;
+        if (!OwnsVortex)
         {
             OnEnd(interrupted: true);
             return false;
+        }
+        ((MokouPhoenixVortexProjectile)vortex.ModProjectile).SetColors(character.fire_darkColor, character.fire_lightColor);
+        if (character.SelfExplosionStacks >= OverdriveStackCost)
+        {
+            if (Main.netMode == NetmodeID.MultiplayerClient)
+            {
+                // 先让服务器收到普通龙卷，扣层请求才能校验所属弹幕。
+                NetMessage.SendData(MessageID.SyncProjectile, number: vortex.whoAmI);
+                ModPacket request = character.Mod.GetPacket();
+                request.Write(OverdriveRequestPacket);
+                request.Write(++overdriveRequest);
+                request.Write(vortexIdentity);
+                overdrivePending = true;
+                request.Send();
+            }
+            else overdriveApproved = character.TrySpendSelfExplosionStacks(OverdriveStackCost);
         }
         return true;
     }
 
     protected override void UpdateActive()
     {
+        if (finishedChant)
+        {
+            if (Player.dead || ((Mokou)Owner).IsNirvana) End(interrupted: true);
+            else if (!OwnsVortex || ElapsedTicks >= ChantTicks + OverdriveTicks) End();
+            return;
+        }
         if (Player.dead || Player.CCed || Player.pulley || Player.mount.Active || Player.grapCount > 0
             || ((Mokou)Owner).IsNirvana || animator == null || animator.IsDisposed)
         {
@@ -75,8 +114,12 @@ public sealed class MokouPhoenixPossessionSkill : CharacterRely.Content.SkillSys
         ApplyPose(MathHelper.Clamp(ElapsedTicks / (float)ChantTicks, 0f, 1f));
         if (ElapsedTicks >= ChantTicks)
         {
+            finishedChant = true;
             ((Mokou)Owner).EnterPhoenixForm();
-            End();
+            ClearPose();
+            if (overdriveApproved && OwnsVortex)
+                ((MokouPhoenixVortexProjectile)vortex.ModProjectile).BeginOverdrive();
+            else End();
         }
     }
 
@@ -101,9 +144,14 @@ public sealed class MokouPhoenixPossessionSkill : CharacterRely.Content.SkillSys
 
     protected override void OnEnd(bool interrupted)
     {
-        if (vortex != null && vortex.active && vortex.owner == Player.whoAmI
-            && vortex.type == ModContent.ProjectileType<MokouPhoenixVortexProjectile>()) vortex.Kill();
+        if (OwnsVortex) vortex.Kill();
         vortex = null;
+        ClearPose();
+        ((Mokou)Owner).CompleteSkillLifeUse(this);
+    }
+
+    private void ClearPose()
+    {
         if (animator != null && !animator.IsDisposed)
         {
             animator.SetBoneRotationOffset("body_1", 0f);
@@ -114,6 +162,50 @@ public sealed class MokouPhoenixPossessionSkill : CharacterRely.Content.SkillSys
             animator.SetBoneRotationOffset("back_hand", 0f);
         }
         animator = null;
-        ((Mokou)Owner).CompleteSkillLifeUse(this);
+    }
+
+    internal static void HandleOverdrivePacket(Mod mod, byte message, BinaryReader reader, int sender)
+    {
+        int serial = reader.ReadInt32();
+        if (message == OverdriveResultPacket)
+        {
+            bool approved = reader.ReadBoolean();
+            if (Main.netMode == NetmodeID.MultiplayerClient
+                && Main.LocalPlayer.GetModPlayer<Mokou>().GetSkill(SkillId) is MokouPhoenixPossessionSkill skill
+                && skill.IsChanting && skill.overdriveRequest == serial)
+            {
+                skill.overdrivePending = false;
+                skill.overdriveApproved = approved;
+            }
+            return;
+        }
+        if (Main.netMode != NetmodeID.Server || (uint)sender >= Main.maxPlayers) return;
+        int identity = reader.ReadInt32();
+        Player player = Main.player[sender];
+        Mokou character = player.GetModPlayer<Mokou>();
+        bool accepted = character.IsSelected && player.active && !player.dead && !player.CCed
+            && !character.IsPhoenixForm && !character.IsNirvana && !character.IsResurrecting && !character.IsIgniteDetonating
+            && character.GetSkill(SkillId) is MokouPhoenixPossessionSkill serverSkill && character.IsSkillEquipped(serverSkill)
+            && Main.GameUpdateCount >= serverSkill.nextServerApproval
+            && TryApprove(character, serverSkill, identity);
+        ModPacket reply = mod.GetPacket();
+        reply.Write(OverdriveResultPacket);
+        reply.Write(serial);
+        reply.Write(accepted);
+        reply.Send(sender);
+    }
+
+    private static bool TryApprove(Mokou character, MokouPhoenixPossessionSkill skill, int identity)
+    {
+        foreach (Projectile p in Main.ActiveProjectiles)
+        {
+            if (p.owner != character.Player.whoAmI || p.identity != identity
+                || p.ModProjectile is not MokouPhoenixVortexProjectile vortex || vortex.IsOverdrive
+                || p.ai[0] > 120f) continue;
+            if (!character.TrySpendSelfExplosionStacks(OverdriveStackCost)) return false;
+            skill.nextServerApproval = Main.GameUpdateCount + CooldownTicks;
+            return true;
+        }
+        return false;
     }
 }

@@ -10,7 +10,7 @@ using Terraria.ModLoader;
 namespace Mokou_Character.Skill;
 
 /// <summary>普通左右手交替斜砍，强化双手同时交叉斜砍；每只手三道爪痕。</summary>
-public sealed class MokouClawSkill : CharacterRely.Content.SkillSystem.Skill, IMokouActionSkill
+public sealed partial class MokouClawSkill : CharacterRely.Content.SkillSystem.Skill, IMokouActionSkill
 {
     // 保留注册 ID，已有存档的技能装配不受显示名称修改影响。
     public const string SkillId = "flame_claw";
@@ -19,27 +19,28 @@ public sealed class MokouClawSkill : CharacterRely.Content.SkillSystem.Skill, IM
     private const int SwingTicks = 24;
     private const int StrikeTick = 8;
     private const int StrikeCount = 2;
+    private const int CooldownTicks = 60;
     // 普通两击，强化双手合并为一击；阶段伤害与装备加成在起手时锁定。
     private MokouSkillDamageSnapshot damageSnapshot;
     public const float Reach = 80f;
 
     private static readonly SkillInfo skillInfo = new(
-        SkillId, "自伤的火爪", "左、右手交替贴身斜砍，每次留下三道火焰爪痕，攻击身前80像素内的整个范围。人体自燃强化时，改为双手同时交叉斜砍，伤害提高50%，不消耗已积攒的自燃值。伤害随世界BOSS进度成长，只受魔法与通用伤害加成（通用只计一次）。成功释放时立即消耗10点生命，至少保留1点生命，冷却1秒；整套结束后结算自燃进度与强化回血。",
-        cooldownTicks: 60, durationTicks: SwingTicks + StrikeTick + MokouFlameClawProjectile.Lifetime, cost: 0);
+        SkillId, "自伤的火爪", "左、右手交替贴身斜砍，每次留下三道火焰爪痕，攻击身前80像素内的整个范围。持有至少4层自爆值时，消耗4层，从瞄准方向起手，交替向周身爪击10次。人体自燃强化时伤害提高50%，单独生效时改为双手同时交叉斜砍；两种强化可同时生效，不消耗已积攒的自燃值。伤害随世界BOSS进度成长，只受魔法与通用伤害加成（通用只计一次）。成功释放时立即消耗10点生命，至少保留1点生命，冷却1秒；整套结束后结算自燃进度与强化回血。",
+        iconPath: "Mokou_Character/Assets/Skills/FlameClaw",
+        cooldownTicks: CooldownTicks, durationTicks: ConfirmationTicks + OrbitDuration, cost: 0);
 
     private SpinePlayer animator;
-    private Vector2 aimTarget;
     private int swingIndex = -1;
     private int facing;
     private float aimAngle;
     // 起手时锁定，三道火爪共享同一次强化，不再读取正在变化的自燃进度。
     private bool empoweredCast, ownsPose;
     /// <summary>挥爪动作收势后，爪痕可以继续存在而不占用新动作。</summary>
-    public bool IsPerformingAction => IsActive && ownsPose;
-    private readonly System.Collections.Generic.List<(Projectile Projectile, int Identity)> claws = new(2);
+    public bool IsPerformingAction => IsActive && (ownsPose || awaitingOrbit);
+    private readonly System.Collections.Generic.List<(Projectile Projectile, int Identity)> claws = new(OrbitStrikes);
     /// <summary>供手部火焰决定当前是哪一只手挥爪；强化时双手同时燃烧。</summary>
-    public bool FrontHandActive => IsPerformingAction && (empoweredCast || swingIndex == 0);
-    public bool BackHandActive => IsPerformingAction && (empoweredCast || swingIndex == 1);
+    public bool FrontHandActive => IsPerformingAction && (orbitCast ? swingIndex >= 0 && swingIndex % 2 == 0 : empoweredCast || swingIndex == 0);
+    public bool BackHandActive => IsPerformingAction && (orbitCast ? swingIndex >= 0 && swingIndex % 2 == 1 : empoweredCast || swingIndex == 1);
 
     public MokouClawSkill() : base(skillInfo) { }
 
@@ -61,6 +62,7 @@ public sealed class MokouClawSkill : CharacterRely.Content.SkillSystem.Skill, IM
         animator = character.Animator;
         swingIndex = -1;
         claws.Clear();
+        if (BeginOrbitIfReady(character)) return true;
         BeginSwing(0);
         ApplyPose(0, 0);
         return true;
@@ -72,6 +74,16 @@ public sealed class MokouClawSkill : CharacterRely.Content.SkillSystem.Skill, IM
             || animator == null || animator.IsDisposed)
         {
             End(interrupted: true);
+            return;
+        }
+        if (awaitingOrbit)
+        {
+            if (ElapsedTicks >= ConfirmationTicks) End(interrupted: true);
+            return;
+        }
+        if (orbitCast)
+        {
+            UpdateOrbit();
             return;
         }
         int swings = empoweredCast ? 1 : StrikeCount;
@@ -95,7 +107,7 @@ public sealed class MokouClawSkill : CharacterRely.Content.SkillSystem.Skill, IM
     {
         swingIndex = index;
         // 每次起手重新瞄准，挥出期间锁定，避免整条手臂突然左右翻转。
-        aimTarget = Main.MouseWorld;
+        Vector2 aimTarget = Main.MouseWorld;
         facing = aimTarget.X < Player.Center.X ? -1 : 1;
         Player.ChangeDir(facing);
         animator.FlipX = facing < 0;
@@ -107,15 +119,18 @@ public sealed class MokouClawSkill : CharacterRely.Content.SkillSystem.Skill, IM
     {
         ownsPose = true;
         float windup = Ease(phase / 6f);
-        // 与爪痕五帧展开使用同一个进度，避免手已挥完、爪痕才开始出现。
-        float slash = Ease((phase - StrikeTick + 2) / 5f);
-        float strength = phase < 12 ? windup : 1 - Ease((phase - 12) / 11f);
+        // 与爪痕展开同步，避免手已挥完、爪痕才出现。
+        float slash = orbitCast ? Ease(phase / (float)(OrbitSwingTicks - 1)) : Ease((phase - StrikeTick + 2) / 5f);
+        float strength = orbitCast ? MathHelper.Lerp(0.65f, 1f, 1f - MathF.Abs(slash * 2f - 1f))
+            : phase < 12 ? windup : 1 - Ease((phase - 12) / 11f);
         float sweep = MathHelper.Lerp(-1.15f, 0.95f, slash);
-        float twist = empoweredCast ? 0.12f : (index == 0 ? 1 : -1) * sweep * 0.18f;
+        int hand = index % 2;
+        bool bothHands = empoweredCast && !orbitCast;
+        float twist = bothHands ? 0.12f : (hand == 0 ? 1 : -1) * sweep * 0.18f;
         animator.SetBoneRotationOffset("body_1", twist * strength);
         animator.SetBoneRotationOffset("head", (aimAngle * 0.3f - twist * 0.6f) * strength);
-        PoseArm("front_arm", "front_hand", empoweredCast || index == 0, slash, strength, 0);
-        PoseArm("back_arm", "back_hand", empoweredCast || index == 1, slash, strength, 1);
+        PoseArm("front_arm", "front_hand", bothHands || hand == 0, slash, strength, 0);
+        PoseArm("back_arm", "back_hand", bothHands || hand == 1, slash, strength, 1);
     }
 
     private void PoseArm(string arm, string hand, bool attacking, float slash, float strength, int handIndex)
@@ -158,8 +173,8 @@ public sealed class MokouClawSkill : CharacterRely.Content.SkillSystem.Skill, IM
         // 不沿瞄准方向远推中心；贴身范围与三道爪痕使用同一个80像素半径。
         int slot = Projectile.NewProjectile(Player.GetSource_FromThis("CharacterSkill:" + Id), Player.MountedCenter, direction,
             ModContent.ProjectileType<MokouFlameClawProjectile>(),
-            damageSnapshot.Resolve(damageSnapshot.Base.Claw, empoweredCast ? StrikeCount : 1),
-            2f, Player.whoAmI, empoweredCast ? 2 : index, facing);
+            damageSnapshot.Resolve(damageSnapshot.Base.Claw, empoweredCast && !orbitCast ? StrikeCount : 1),
+            2f, Player.whoAmI, empoweredCast && !orbitCast ? 2 : index % 2, facing, orbitCast ? 1f : 0f);
         if ((uint)slot < Main.maxProjectiles) claws.Add((Main.projectile[slot], Main.projectile[slot].identity));
     }
 
@@ -186,6 +201,7 @@ public sealed class MokouClawSkill : CharacterRely.Content.SkillSystem.Skill, IM
                     projectile.Kill();
         claws.Clear();
         empoweredCast = false;
+        awaitingOrbit = orbitCast = false;
         ReleasePose();
         animator = null;
         ((Mokou)Owner).CompleteSkillLifeUse(this);

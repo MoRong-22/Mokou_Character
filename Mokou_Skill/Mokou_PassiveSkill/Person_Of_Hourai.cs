@@ -1,4 +1,4 @@
-﻿using CharacterRely.Content.SkillSystem;
+using CharacterRely.Content.SkillSystem;
 using Terraria;
 using Terraria.ID;
 
@@ -9,7 +9,7 @@ public class Person_Of_Hourai : PassiveSkill
     public Person_Of_Hourai() : base(
         id: "PersonHatred_of_Hourai",
         name: "蓬莱人",
-        description: "妹红喝下蓬莱药 获得了不老不死的能力\n出血与狂犬病的剩余时间每帧减半，加快减益消退\n独立回血：每秒恢复3点生命值，每拥有8点防御力额外恢复1点；不死鸟形态时翻倍\n独立回血不使用原版计数；保留原版回血，仅在人体自燃蓄满时暂停持续回血\n妹红无防御力 同时每次最多扣除最大生命值30%的血量") { }
+        description: "妹红喝下蓬莱药 获得了不老不死的能力\n出血与狂犬病的剩余时间每帧减半，加快减益消退\n独立回血：每秒恢复3点生命值，每拥有8点防御力额外恢复1点；低于50%生命时独立回血为1.5倍，10%及以下为2倍；与不死鸟形态的翻倍相乘\n独立回血不使用原版计数；保留原版回血，仅在人体自燃蓄满时暂停持续回血\n妹红无防御力 同时每次最多扣除最大生命值30%的血量") { }
 
     protected override void OnDisable() => ((Character.Mokou)Owner).ResetPassiveRecovery();
 

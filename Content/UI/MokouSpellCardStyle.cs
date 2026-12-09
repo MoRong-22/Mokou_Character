@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using CharacterRely.Content.SkillSystem;
 using Microsoft.Xna.Framework;
@@ -30,6 +30,7 @@ public sealed class MokouSpellCardUISystem : ModSystem
 /// <summary>短符、焦边、图形和两字标题。技能仍在释放时燃烧，冷却数字与标题分区。</summary>
 internal sealed class MokouSpellCardStyle : ISkillBarStyle
 {
+    private const string PhoenixOverdriveIcon = "Mokou_Character/Assets/Skills/PhoenixOverdriveIcon";
     private readonly MokouSpellCardDrawing drawing = new();
     private readonly Dictionary<string, Asset<Texture2D>> customIcons = new();
     private Asset<Texture2D> glyphs;
@@ -49,7 +50,9 @@ internal sealed class MokouSpellCardStyle : ISkillBarStyle
                 MokouSpellCardLayout.CardSize, MokouSpellCardLayout.Rotation(slot), context.TransformMatrix,
                 Main.GlobalTimeWrappedHourly, skill?.IsActive == true, context.HoveredSlot == slot,
                 cooldown, character.fire_darkColor, character.fire_lightColor, slot,
-                ready: skill is MokouIgniteSkill { IsDetonationReady: true });
+                ready: skill is MokouIgniteSkill { IsDetonationReady: true }
+                    or MokouClawSkill { IsOrbitReady: true }
+                    or MokouSacrificeReflectionSkill { IsOverdriveReady: true });
             DrawContents(context, slot, skill, character.fire_lightColor);
         }
     }
@@ -63,7 +66,19 @@ internal sealed class MokouSpellCardStyle : ISkillBarStyle
         DrawKey(context, slot);
         if (content is { } known)
         {
-            Sprite(context, slot, glyphs.Value, known.Icon, new Vector2(0, -23), new Vector2(54), ink * (cooling ? 0.17f : 1f));
+            string iconPath = skill switch
+            {
+                MokouPhoenixPossessionSkill { ShowOverdriveIcon: true } => PhoenixOverdriveIcon,
+                MokouClawSkill => skill.IconPath,
+                _ => null
+            };
+            if (iconPath != null)
+            {
+                if (!customIcons.TryGetValue(iconPath, out var icon))
+                    customIcons.Add(iconPath, icon = ModContent.Request<Texture2D>(iconPath, AssetRequestMode.ImmediateLoad));
+                Sprite(context, slot, icon.Value, null, new Vector2(0, -23), new Vector2(54), Color.White * (cooling ? 0.2f : 1f));
+            }
+            else Sprite(context, slot, glyphs.Value, known.Icon, new Vector2(0, -23), new Vector2(54), ink * (cooling ? 0.17f : 1f));
             Sprite(context, slot, glyphs.Value, known.Title, new Vector2(0, 21), new Vector2(60, 30), ink);
             // 使用技能中的实际常量，不把预览页面的耗血数字写死到绘制里。
             Text(context, slot, known.LifeCost + " HP", new Vector2(3, 46), 0.40f, 49, new Color(130, 75, 46));
@@ -72,7 +87,8 @@ internal sealed class MokouSpellCardStyle : ISkillBarStyle
         else
         {
             // 未登记的技能可用自己的图标，保留名称；空槽不会伪装成任何内置技能。
-            if (skill is MokouIgniteSkill { IsDetonationReady: true } && context.Character is Mokou owner)
+            if (skill is (MokouIgniteSkill { IsDetonationReady: true }
+                or MokouSacrificeReflectionSkill { IsOverdriveReady: true }) && context.Character is Mokou owner)
                 drawing.DrawReadyIcon(context.SpriteBatch,
                     MokouSpellCardLayout.ToUI(context.Bounds, slot, new Vector2(0, -23)),
                     MokouSpellCardLayout.Rotation(slot), context.TransformMatrix, owner.fire_darkColor, owner.fire_lightColor);
@@ -97,7 +113,12 @@ internal sealed class MokouSpellCardStyle : ISkillBarStyle
                 else Text(context, slot, skill.Name, new Vector2(0, 21), 0.61f, 62, ink);
                 Text(context, slot, MokouIgniteSkill.LifeCost + " HP", new Vector2(3, 49), 0.40f, 49, new Color(130, 75, 46));
             }
-            else Text(context, slot, skill?.Name ?? "未装配", new Vector2(0, 21), 0.61f, 62, ink);
+            else
+            {
+                Text(context, slot, skill?.Name ?? "未装配", new Vector2(0, 21), 0.61f, 62, ink);
+                if (skill is MokouBirdSnipeSkill)
+                    Text(context, slot, MokouBirdSnipeSkill.LifeCost + " HP", new Vector2(3, 49), 0.40f, 49, new Color(130, 75, 46));
+            }
         }
         if (cooling)
             Text(context, slot, (skill.CooldownRemaining / 60f).ToString("0.0"), new Vector2(0, -20), 0.92f, 60, new Color(91, 43, 30));
