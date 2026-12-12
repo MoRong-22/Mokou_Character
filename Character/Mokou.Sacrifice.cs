@@ -18,7 +18,7 @@ public partial class Mokou
         sacrificeRebirthPending = true;
         try
         {
-            Player.KillMe(PlayerDeathReason.ByCustomReason(NetworkText.FromLiteral(Player.name + "完成了不死身的舍身击。")),
+            Player.KillMe(PlayerDeathReason.ByCustomReason(NetworkText.FromKey(MokouText.Prefix + "Messages.Sacrifice", Player.name)),
                 Math.Max(1, Player.statLife), 0);
         }
         finally

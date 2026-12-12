@@ -7,6 +7,7 @@ using Mokou_Character.Content.Mokou_Buff;
 using Mokou_Character.Skill;
 using Mokou_Character.Skill.Mokou_PassiveSkill;
 using ReLogic.Content;
+using Spine;
 using Terraria;
 using Terraria.DataStructures;
 using Terraria.GameContent;
@@ -91,8 +92,8 @@ public partial class Mokou : CharacterLib
         };
     
 
-    /// <summary>保持当前模型的游戏内显示大小，握点使用同一缩放。</summary>
-    public override float CharacterScale => 0.06f;
+    /// <summary>以脚底为原点放大角色，持物和技能挂点共用此比例；额外宽度由模型根骨骼控制。</summary>
+    public override float CharacterScale => 0.0675f;
 
     /// <summary>本玩家的基础动作状态机；重复选择相同状态不会重置动画。</summary>
     public SpineAnimationStateMachine<MovementState> MovementMachine
@@ -114,12 +115,33 @@ public partial class Mokou : CharacterLib
             EnsureLocomotion();
             return GetVanillaItemActions(actions =>
             {
-                actions.BindFrontArm("front_arm", "front_hand");
-                actions.BindBackArm("back_arm", "back_hand");
+                BindItemArms(Animator, actions);
                 // 主动技能期间由技能代码控制骨骼姿势，避免原版手臂姿势覆盖。
                 actions.PoseFilter = _ => !IsSkillPoseActive;
             });
         }
+    }
+
+    private static void BindItemArms(SpinePlayer animator, VanillaItemActionAdapter actions)
+    {
+        actions.BindFrontArm("front_arm", "front_hand");
+        actions.BindBackArm("back_arm", "back_hand");
+        Bone arm = animator.Skeleton.FindBone("front_arm");
+        Bone forearm = animator.Skeleton.FindBone("front_hand");
+        Bone wrist = animator.Skeleton.FindBone("front_wrist");
+        animator.WorldPoseApplied += () =>
+        {
+            var frame = actions.Frame;
+            if (!actions.IsControlling || frame.Action != VanillaItemAction.Swing || !frame.FrontArm.Active) return;
+            // 原版提供挥动方向；忽略伸展量，使肩、肘、腕始终在同一直线上。
+            Vector2 reach = frame.FrontArm.Reach.RotatedBy(-actions.DrawRotation);
+            if (!float.IsFinite(reach.X) || !float.IsFinite(reach.Y)) return;
+            if (reach.LengthSquared() < 0.000001f) reach = new Vector2(animator.FlipX ? -1f : 1f, 0f);
+            IkConstraint.Apply(arm, arm.WorldX + reach.X * arm.Data.Length,
+                arm.WorldY - reach.Y * arm.Data.Length, false, false, false, 1f);
+            forearm.UpdateWorldTransform(forearm.AX, forearm.AY, 0f, forearm.AScaleX, forearm.AScaleY, 0f, 0f);
+            wrist.UpdateWorldTransform(wrist.AX, wrist.AY, 0f, wrist.AScaleX, wrist.AScaleY, 0f, 0f);
+        };
     }
 
     /// <summary>加载资源</summary>

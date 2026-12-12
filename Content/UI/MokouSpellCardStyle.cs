@@ -79,9 +79,12 @@ internal sealed class MokouSpellCardStyle : ISkillBarStyle
                 Sprite(context, slot, icon.Value, null, new Vector2(0, -23), new Vector2(54), Color.White * (cooling ? 0.2f : 1f));
             }
             else Sprite(context, slot, glyphs.Value, known.Icon, new Vector2(0, -23), new Vector2(54), ink * (cooling ? 0.17f : 1f));
-            Sprite(context, slot, glyphs.Value, known.Title, new Vector2(0, 21), new Vector2(60, 30), ink);
+            if (Terraria.Localization.Language.ActiveCulture.Name == "zh-Hans")
+                Sprite(context, slot, glyphs.Value, known.Title, new Vector2(0, 21), new Vector2(60, 30), ink);
+            else
+                Text(context, slot, MokouText.Get(known.TitleKey), new Vector2(0, 21), 0.66f, 62, ink);
             // 使用技能中的实际常量，不把预览页面的耗血数字写死到绘制里。
-            Text(context, slot, known.LifeCost + " HP", new Vector2(3, 46), 0.40f, 49, new Color(130, 75, 46));
+            Text(context, slot, MokouText.Format("UI.LifeCost", known.LifeCost), new Vector2(3, 46), 0.40f, 49, new Color(130, 75, 46));
             Quad(context, slot, new Vector2(-22, 46), new Vector2(4), new Color(169, 55, 35), MathHelper.PiOver4);
         }
         else
@@ -101,30 +104,30 @@ internal sealed class MokouSpellCardStyle : ISkillBarStyle
                 Sprite(context, slot, texture, null, new Vector2(0, -23), texture.Size() * ratio, Color.White * (cooling ? 0.2f : 1f));
             }
             else
-                Text(context, slot, skill == null ? "＋" : "符", new Vector2(0, -23), 0.95f, 46, ink * (cooling ? 0.2f : 1f));
+                Text(context, slot, skill == null ? "+" : MokouText.Get("UI.Glyph"), new Vector2(0, -23), 0.95f, 46, ink * (cooling ? 0.2f : 1f));
             if (skill is MokouIgniteSkill ignite)
             {
                 // 长名称在卡面分行，悬浮介绍仍显示完整技能名。
                 if (ignite.IsDetonationReady)
                 {
-                    Text(context, slot, "这种世道赶紧", new Vector2(0, 13), 0.45f, 64, ink);
-                    Text(context, slot, "烧个精光吧！", new Vector2(0, 29), 0.45f, 64, ink);
+                    Text(context, slot, MokouText.Get("UI.DetonationLine1"), new Vector2(0, 13), 0.45f, 64, ink);
+                    Text(context, slot, MokouText.Get("UI.DetonationLine2"), new Vector2(0, 29), 0.45f, 64, ink);
                 }
                 else Text(context, slot, skill.Name, new Vector2(0, 21), 0.61f, 62, ink);
-                Text(context, slot, MokouIgniteSkill.LifeCost + " HP", new Vector2(3, 49), 0.40f, 49, new Color(130, 75, 46));
+                Text(context, slot, MokouText.Format("UI.LifeCost", MokouIgniteSkill.LifeCost), new Vector2(3, 49), 0.40f, 49, new Color(130, 75, 46));
             }
             else
             {
-                Text(context, slot, skill?.Name ?? "未装配", new Vector2(0, 21), 0.61f, 62, ink);
+                Text(context, slot, skill?.Name ?? MokouText.Get("UI.Empty"), new Vector2(0, 21), 0.61f, 62, ink);
                 if (skill is MokouBirdSnipeSkill)
-                    Text(context, slot, MokouBirdSnipeSkill.LifeCost + " HP", new Vector2(3, 49), 0.40f, 49, new Color(130, 75, 46));
+                    Text(context, slot, MokouText.Format("UI.LifeCost", MokouBirdSnipeSkill.LifeCost), new Vector2(3, 49), 0.40f, 49, new Color(130, 75, 46));
             }
         }
         if (cooling)
             Text(context, slot, (skill.CooldownRemaining / 60f).ToString("0.0"), new Vector2(0, -20), 0.92f, 60, new Color(91, 43, 30));
         if (skill != null)
         {
-            string state = active ? "释放中" : cooling ? "冷却中" : "就绪";
+            string state = active ? MokouText.Get("UI.Casting") : cooling ? MokouText.Get("UI.Cooling") : MokouText.Get("UI.Ready");
             Text(context, slot, state, new Vector2(0, 74), 0.43f, 63,
                 active ? Color.Lerp(flame, Color.White, 0.35f) : new Color(226, 209, 177), shadow: true);
             if (skill.MaxCount > 1)

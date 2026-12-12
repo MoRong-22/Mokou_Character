@@ -28,12 +28,7 @@ public sealed class MokouBirdSnipeSkill : CharacterRely.Content.SkillSystem.Skil
 
     public bool IsPerformingAction => IsActive && ElapsedTicks < ActionTicks;
 
-    public MokouBirdSnipeSkill() : base(new SkillInfo(SkillId, "鸟狙",
-        "向鼠标方向连续打出三轮小型火鸟，每轮三发；同轮方向固定，轮间可以重新瞄准并转身，期间可以移动。" +
-        "火鸟仅小幅追踪前方约240像素内可见的敌人，命中一名敌怪后消散并使其燃烧3秒，撞墙消散。" +
-        "立即消耗50生命，至少保留1生命，冷却6秒。伤害随世界BOSS进度成长，只受魔法和通用伤害加成。" +
-        "最后一轮收招后可以使用其他技能；火鸟全部消散后结算人体自燃。自燃满值时整套伤害提高50%，" +
-        "保持强化焰色，全部结束后按现有规则恢复100生命。试玩版借鉴分轮点射与轻追踪机制。",
+    public MokouBirdSnipeSkill() : base(new SkillInfo(SkillId, "{$Mods.Mokou_Character.Skills.Bird.Name}", "{$Mods.Mokou_Character.Skills.Bird.Description}",
         iconPath: "Mokou_Character/Assets/Skills/MokouPhoenixWingProjectile",
         cooldownTicks: CooldownTicks, durationTicks: ActionTicks + MokouBirdSnipeProjectile.Lifetime + 2, cost: 0)) { }
 

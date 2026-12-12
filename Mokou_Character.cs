@@ -18,7 +18,7 @@ namespace Mokou_Character
 		{
 			CharacterRelyLibrary.Initialize(this);
 			// 注册后自动出现在新建玩家时的角色选择界面。
-			CharacterRegistry.Register<Mokou>(this, "mokou", "藤原妹红", "不老不死的蓬莱人");
+			CharacterRegistry.Register<Mokou>(this, "mokou", "{$Mods.Mokou_Character.Character.Name}", "{$Mods.Mokou_Character.Character.Description}");
 		}
 
 		/// <summary>读取外层消息编号，将角色库的数据包交回库处理。</summary>

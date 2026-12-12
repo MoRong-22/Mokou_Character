@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("Mokou_Character")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+088bfe820f29a77f811121edc177cb0933befd80")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+4f3d315eec98b518e20eaf9973df7be462f2f612")]
 [assembly: System.Reflection.AssemblyProductAttribute("Mokou_Character")]
 [assembly: System.Reflection.AssemblyTitleAttribute("Mokou_Character")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

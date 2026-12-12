@@ -48,11 +48,7 @@ public sealed class MokouSacrificeStrikeSkill : CharacterRely.Content.SkillSyste
     internal int CastSerial => castSerial;
     protected override bool CooldownStartsOnUse => false;
 
-    public MokouSacrificeStrikeSkill() : base(new SkillInfo(SkillId, "不死身的舍身击",
-        "每次成功释放立即消耗50点生命，至少保留1点生命。立即沿按键时的鼠标方向冲刺，最远1200像素，身体碰撞造成伤害，命中敌人后继续冲刺，遇到物块停止。" +
-        "冲刺伤害随世界BOSS进度成长，只受魔法与通用伤害加成（通用只计一次）。" +
-        "3秒连放窗口内可再次按键；普通最多3次，人体自燃强化时最多5次，整套伤害提高50%。" +
-        "次数用完或窗口超时进入30秒冷却，中断同样进入冷却；冲刺末段平滑减速，收招可移动，并可提前短按衔接下一段。所有冲刺和拖尾结束后统一结算自燃与强化回血。",
+    public MokouSacrificeStrikeSkill() : base(new SkillInfo(SkillId, "{$Mods.Mokou_Character.Skills.Strike.Name}", "{$Mods.Mokou_Character.Skills.Strike.Description}",
         cooldownTicks: CooldownTicks, durationTicks: RecastWindowTicks + MaxDashTicks + RecoveryTicks + 16,
         maxCount: 1, cost: 0)) { }
 

@@ -17,8 +17,7 @@ public sealed class MokouResurrectionSkill : CharacterRely.Content.SkillSystem.S
     private bool requested, arrived;
     private Projectile departure, arrival;
 
-    public MokouResurrectionSkill() : base(new SkillInfo(SkillId, "Resurrection",
-        "焚烧自身后传送到鼠标位置；打开全屏地图时，可传送到地图鼠标所指的位置。恢复当前人体自燃层数二分之一的生命（向下取整），随后清空全部层数。零层也可释放，不消耗生命，不触发死亡或不死鸟重生。冷却30秒。",
+    public MokouResurrectionSkill() : base(new SkillInfo(SkillId, "{$Mods.Mokou_Character.Skills.Resurrection.Name}", "{$Mods.Mokou_Character.Skills.Resurrection.Description}",
         cooldownTicks: ResurrectionRules.CooldownTicks,
         durationTicks: ResurrectionRules.BurnTicks + ResurrectionRules.AppearTicks + ResurrectionRules.NetworkTimeoutTicks,
         cost: 0)) { }
@@ -44,7 +43,7 @@ public sealed class MokouResurrectionSkill : CharacterRely.Content.SkillSystem.S
         if (Main.netMode == NetmodeID.SinglePlayer
             && !ResurrectionTeleport.TryFindPosition(Player, targetCenter, out _))
         {
-            Main.NewText("目标附近没有容纳角色的空位。", Color.OrangeRed);
+            Main.NewText(MokouText.Get("Messages.NoSpace"), Color.OrangeRed);
             return false;
         }
         var character = (Mokou)Owner;
@@ -78,7 +77,7 @@ public sealed class MokouResurrectionSkill : CharacterRely.Content.SkillSystem.S
         if (arrived && ElapsedTicks - arrivalTick >= ResurrectionRules.AppearTicks) End();
         else if (!arrived && ElapsedTicks >= ResurrectionRules.BurnTicks + ResurrectionRules.NetworkTimeoutTicks)
         {
-            Main.NewText("传送未完成，自燃层数已保留。", Color.OrangeRed);
+            Main.NewText(MokouText.Get("Messages.Incomplete"), Color.OrangeRed);
             End(interrupted: true);
         }
     }
@@ -89,7 +88,7 @@ public sealed class MokouResurrectionSkill : CharacterRely.Content.SkillSystem.S
         if (!IsActive || !requested || arrived || serial != castSerial) return;
         if (!success)
         {
-            Main.NewText("目标附近无法传送，自燃层数已保留。", Color.OrangeRed);
+            Main.NewText(MokouText.Get("Messages.Blocked"), Color.OrangeRed);
             End(interrupted: true);
             return;
         }

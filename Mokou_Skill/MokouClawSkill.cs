@@ -20,12 +20,12 @@ public sealed partial class MokouClawSkill : CharacterRely.Content.SkillSystem.S
     private const int StrikeTick = 8;
     private const int StrikeCount = 2;
     private const int CooldownTicks = 60;
-    // 普通两击，强化双手合并为一击；阶段伤害与装备加成在起手时锁定。
+    // 起手锁定阶段白值和装备加成；普通、交叉和环爪每次命中均使用同一个伤害值。
     private MokouSkillDamageSnapshot damageSnapshot;
     public const float Reach = 80f;
 
     private static readonly SkillInfo skillInfo = new(
-        SkillId, "自伤的火爪", "左、右手交替贴身斜砍，每次留下三道火焰爪痕，攻击身前80像素内的整个范围。持有至少4层自爆值时，消耗4层，从瞄准方向起手，交替向周身爪击10次。人体自燃强化时伤害提高50%，单独生效时改为双手同时交叉斜砍；两种强化可同时生效，不消耗已积攒的自燃值。伤害随世界BOSS进度成长，只受魔法与通用伤害加成（通用只计一次）。成功释放时立即消耗10点生命，至少保留1点生命，冷却1秒；整套结束后结算自燃进度与强化回血。",
+        SkillId, "{$Mods.Mokou_Character.Skills.Claw.Name}", "{$Mods.Mokou_Character.Skills.Claw.Description}",
         iconPath: "Mokou_Character/Assets/Skills/FlameClaw",
         cooldownTicks: CooldownTicks, durationTicks: ConfirmationTicks + OrbitDuration, cost: 0);
 
@@ -173,7 +173,7 @@ public sealed partial class MokouClawSkill : CharacterRely.Content.SkillSystem.S
         // 不沿瞄准方向远推中心；贴身范围与三道爪痕使用同一个80像素半径。
         int slot = Projectile.NewProjectile(Player.GetSource_FromThis("CharacterSkill:" + Id), Player.MountedCenter, direction,
             ModContent.ProjectileType<MokouFlameClawProjectile>(),
-            damageSnapshot.Resolve(damageSnapshot.Base.Claw, empoweredCast && !orbitCast ? StrikeCount : 1),
+            damageSnapshot.ResolveClawHit(),
             2f, Player.whoAmI, empoweredCast && !orbitCast ? 2 : index % 2, facing, orbitCast ? 1f : 0f);
         if ((uint)slot < Main.maxProjectiles) claws.Add((Main.projectile[slot], Main.projectile[slot].identity));
     }

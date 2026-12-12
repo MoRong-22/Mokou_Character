@@ -128,3 +128,142 @@ phoenix-wing-near
   orig: 412, 313
   offset: 0, 0
   index: -1
+
+mokou-body.png
+size: 1024,830
+format: RGBA8888
+filter: Linear,Linear
+repeat: none
+bangs
+  rotate: false
+  xy: 157, 477
+  size: 320, 235
+  orig: 320, 235
+  offset: 0, 0
+  index: -1
+bow
+  rotate: false
+  xy: 669, 2
+  size: 339, 269
+  orig: 339, 269
+  offset: 0, 0
+  index: -1
+eye-far
+  rotate: false
+  xy: 653, 721
+  size: 43, 46
+  orig: 43, 46
+  offset: 0, 0
+  index: -1
+eye-near
+  rotate: false
+  xy: 700, 721
+  size: 61, 44
+  orig: 61, 44
+  offset: 0, 0
+  index: -1
+face
+  rotate: false
+  xy: 481, 477
+  size: 214, 229
+  orig: 214, 229
+  offset: 0, 0
+  index: -1
+far-fist
+  rotate: false
+  xy: 547, 721
+  size: 45, 55
+  orig: 45, 55
+  offset: 0, 0
+  index: -1
+far-open
+  rotate: false
+  xy: 469, 721
+  size: 74, 57
+  orig: 74, 57
+  offset: 0, 0
+  index: -1
+foot-far
+  rotate: false
+  xy: 376, 721
+  size: 89, 66
+  orig: 89, 66
+  offset: 0, 0
+  index: -1
+foot-near
+  rotate: false
+  xy: 274, 721
+  size: 98, 69
+  orig: 98, 69
+  offset: 0, 0
+  index: -1
+hair-back
+  rotate: false
+  xy: 2, 2
+  size: 421, 471
+  orig: 421, 471
+  offset: 0, 0
+  index: -1
+hand-near
+  rotate: false
+  xy: 596, 721
+  size: 53, 47
+  orig: 53, 47
+  offset: 0, 0
+  index: -1
+side-far
+  rotate: false
+  xy: 903, 477
+  size: 64, 129
+  orig: 64, 129
+  offset: 0, 0
+  index: -1
+side-near
+  rotate: false
+  xy: 2, 721
+  size: 108, 107
+  orig: 108, 107
+  offset: 0, 0
+  index: -1
+sleeve-far-fit
+  rotate: false
+  xy: 822, 477
+  size: 77, 198
+  orig: 77, 198
+  offset: 0, 0
+  index: -1
+sleeve-near-fit
+  rotate: false
+  xy: 699, 477
+  size: 119, 202
+  orig: 119, 202
+  offset: 0, 0
+  index: -1
+torso
+  rotate: false
+  xy: 2, 477
+  size: 151, 240
+  orig: 151, 240
+  offset: 0, 0
+  index: -1
+trouser-far
+  rotate: false
+  xy: 554, 2
+  size: 111, 334
+  orig: 111, 334
+  offset: 0, 0
+  index: -1
+trouser-near
+  rotate: false
+  xy: 427, 2
+  size: 123, 341
+  orig: 123, 341
+  offset: 0, 0
+  index: -1
+waist-fit
+  rotate: false
+  xy: 114, 721
+  size: 156, 102
+  orig: 156, 102
+  offset: 0, 0
+  index: -1

@@ -1,43 +1,193 @@
-Keybinds: {
-	SkillSlot1.DisplayName: Skill Slot1
-	SkillSlot2.DisplayName: Skill Slot2
-	SkillSlot3.DisplayName: Skill Slot3
-	SkillSlot4.DisplayName: Skill Slot4
-	SkillSlot5.DisplayName: Skill Slot5
+Character: {
+	Name: Fujiwara no Mokou
+	Description: An immortal who drank the Hourai Elixir.
 }
 
-Buffs: {
-	PhoenixFormBuff: {
-		DisplayName: 不死鸟形态
-		Description: 独立回血翻倍，飞行时间无限
-	}
-
-	WeaponImbueShadowFlame: {
-		DisplayName: 暗影焰武器增益
-		Description: 攻击到敌人会给敌人施加暗影焰减益
-	}
+Keybinds: {
+	SkillSlot1.DisplayName: Skill slot 1
+	SkillSlot2.DisplayName: Skill slot 2
+	SkillSlot3.DisplayName: Skill slot 3
+	SkillSlot4.DisplayName: Skill slot 4
+	SkillSlot5.DisplayName: Skill slot 5
 }
 
 Items: {
 	ShadowFlame_Bottle: {
-		DisplayName: 暗影焰武器瓶
-		Tooltip: ""
+		DisplayName: Flask of Shadowflame
+		Tooltip: For 20 minutes, your hits inflict Shadowflame for 2 seconds
 	}
 }
 
+Buffs: {
+	WeaponImbueShadowFlame: {
+		DisplayName: Weapon Imbue: Shadowflame
+		Description: Your attacks inflict Shadowflame for 2 seconds. Hitting again refreshes its duration
+	}
+
+	PhoenixFormBuff: {
+		DisplayName: Phoenix Form
+		Description: Doubles Mokou’s innate life regeneration and grants unlimited flight time
+	}
+}
+
+Skills: {
+	Claw: {
+		Name: Self-Wounding Fire Claw
+		Description:
+			'''
+			Slash with alternating hands. Each swipe leaves three fiery claw marks and hits enemies within 80 pixels in front of you.
+			With 4 Rage, spend them to rake the area around you 10 times, starting where you aim. At full Combustion, a normal swipe becomes a two-handed cross slash unless Rage triggers the circular attack. All forms preserve stored Combustion.
+			Costs 10 life and must leave at least 1 life. Cooldown: 1 second. All forms start at 24 base damage per hit, scaling with boss progress and magic and generic damage bonuses. Combustion and empowered healing resolve after the last claw mark fades.
+			'''
+	}
+
+	Kick: {
+		Name: South Wind, Clear Sky Kick
+		Description:
+			'''
+			On the ground, charge into a rising spin kick. You can hover for 1.5 seconds; press again to dive toward the cursor. Casting in midair goes straight into the Mount Fuji dive.
+			Landing raises a pillar about two players wide and five players tall. It burns for 2 seconds and hits each enemy every 0.5 seconds. Two rising rings show its progress. You can use other skills once you recover from landing.
+			At full Combustion, the whole attack deals 50% more damage. The fading pillar bursts in a 64-pixel radius and fires 6 wall-piercing missiles, each dealing half the pillar’s damage.
+			Costs 50 life and must leave at least 1 life. Cooldown: 5 seconds. Damage scales with boss progress and magic and generic bonuses. Combustion and empowered healing resolve when the pillar and missiles are gone.
+			'''
+	}
+
+	Possession: {
+		Name: Phoenix Possession
+		Description:
+			'''
+			Chant in place for 3 seconds. The vortex hits every 0.5 seconds and pulls in enemies susceptible to knockback. If you have at least 4 Rage, spend 4 on cast to unleash a larger, faster vortex for another 2 seconds.
+			Finishing the chant grants Phoenix Form for 30 seconds: fiery wings, unlimited flight time and double innate regeneration. Costs 200 life and must leave at least 1 life. Cooldown: 45 seconds. Vortex damage scales with boss progress and magic and generic bonuses. Combustion and empowered healing resolve after the last vortex ends.
+			'''
+	}
+
+	Strike: {
+		Name: Deathless Sacrifice
+		Description:
+			'''
+			Dash up to 1,200 pixels toward the cursor. Pass through enemies, damaging them on contact; solid blocks stop you. You slow down near the end and can move during recovery or press early to queue the next dash.
+			Each dash costs 50 life and must leave at least 1 life. Recast within 3 seconds, up to 3 dashes. Full Combustion allows 5 dashes and increases their damage by 50%. The 30-second cooldown begins when the chain ends, expires or is interrupted.
+			Damage scales with boss progress and magic and generic bonuses. Combustion and empowered healing resolve after all dashes and trails end.
+			'''
+	}
+
+	Resurrection: {
+		Name: Resurrection
+		Description:
+			'''
+			Burn away and reappear at the cursor. With the full-screen map open, aim directly at your destination on the map.
+			On arrival, spend all available Combustion and heal for half the amount spent, rounded down. Works at zero Combustion, costs no life and does not trigger death or Phoenix Rebirth. Cooldown: 30 seconds.
+			'''
+	}
+
+	Ignite: {
+		Name: Ignition Talisman
+		Description:
+			'''
+			Throw a talisman toward the cursor. It sticks to an enemy and sets it ablaze for 5 seconds. A missed talisman stays on the ground for 10 seconds; pick it up for 1 Rage. Stored points give off light.
+			At 8 points, this becomes “Burn This World to Ashes!” Spend all 8 to channel in place for 5 seconds. You cannot move or use items. A vertical pillar of light extends five player widths to either side for the full channel.
+			Each hit deals 10% of maximum life. A cast can hit each enemy once, or each segment once on segmented enemies. Segments that share a health pool use the main body’s maximum life. Full Combustion raises this to 15% and changes the flame color. An ordinary throw preserves full Combustion. Each cast costs 50 life and must leave at least 1 life. Cooldown: 1 second. Rage is lost on death or when leaving the world.
+			'''
+		Detonation: Burn This World to Ashes!
+	}
+
+	Reflection: {
+		Name: Sacrificial Reflection
+		Description:
+			'''
+			Guard for 0.25 seconds while moving or jumping. Take only 60% damage from the first enemy contact or hostile projectile. If you survive, counter toward the attacker with fire and gain 1 Rage.
+			Starting with 2 points enables Flashfire Reflection: take only 30% damage and spend 2 points on a successful guard to send out a 240-pixel fan of fire for triple counter damage. It grants no points; a missed guard spends none. In multiplayer, a hit before the server confirms empowerment triggers the normal counter.
+			Dodges, environmental damage, damage over time and self-inflicted life costs do not trigger it. The counter uses magic skill damage, costs no life and does not affect Combustion. Cooldown: 4 seconds.
+			'''
+		Overdrive: Flashfire Reflection
+	}
+
+	Bird: {
+		Name: Firebird Snipe
+		Description:
+			'''
+			Fire three bursts of three small firebirds toward the cursor. Move freely and re-aim between bursts. Firebirds curve slightly toward visible enemies within about 240 pixels ahead. They vanish on hitting a wall or their first target, setting that target ablaze for 3 seconds.
+			Costs 50 life and must leave at least 1 life. Cooldown: 6 seconds. Damage scales with boss progress and magic and generic bonuses. Other skills become available after the final burst. Full Combustion gives the whole volley 50% more damage and empowered flames. Combustion resolves after the last bird fades, healing 100 life if empowered.
+			'''
+	}
+}
+
+Passives: {
+	Hourai: {
+		Name: Hourai Immortal
+		Description:
+			'''
+			The Hourai Elixir made Mokou immortal. The remaining durations of Bleeding and Rabies are halved each tick.
+			Defense is reduced to zero. Before it is removed, each 8 defense adds 1 life per second to a base of 3 innate regeneration. Below 50% life, innate regeneration is multiplied by 1.5; at or below 10%, it doubles. This stacks multiplicatively with Phoenix Form.
+			Normal regeneration still applies. Continuous healing pauses at full Combustion. A single hit from an enemy or hostile projectile cannot deal more than 30% of maximum life.
+			'''
+	}
+
+	Flame: {
+		Name: Fire Manipulation
+		Description:
+			'''
+			Remove On Fire!, Hellfire, Burning, Frostburn and Frostbite. Cursed Inferno or Shadowflame instead becomes its matching weapon imbue for 20 seconds.
+			The matching flask also changes Mokou’s flame color. While infused, weapon and skill hits inflict the corresponding debuff for 2 seconds, refreshing it on subsequent hits.
+			'''
+	}
+
+	Rebirth: {
+		Name: Phoenix Rebirth
+		Description:
+			'''
+			Survive lethal damage at 1 life and revive in place over 6 seconds. You cannot act during that time, but are invulnerable.
+			Revive at full life and gain Phoenix Form for 30 seconds: fiery wings, unlimited flight time and double innate regeneration. The 5-minute cooldown begins when rebirth triggers.
+			'''
+	}
+
+	Combustion: {
+		Name: Spontaneous Combustion
+		Description:
+			'''
+			Life costs are paid on a successful cast and added to Combustion when the skill finishes. Spending 300 life fills the gauge and pauses continuous healing.
+			The next eligible skill uses empowered flames for its full duration. All eligible skills except Fire Claw also deal 50% more damage. When all of its effects end, recover up to 100 life. Fire Claw preserves existing progress; other skills that consume empowerment clear it and count their life cost toward the next fill.
+			'''
+	}
+}
+
+UI: {
+	CardClaw: Claw
+	CardKick: Sky Kick
+	CardPossession: Phoenix
+	CardStrike: Sacrifice
+	CardResurrection: Rebirth
+	DetonationLine1: Burn This
+	DetonationLine2: World to Ashes!
+	Glyph: Card
+	Empty: Empty
+	Casting: Casting
+	Cooling: Cooldown
+	Ready: Ready
+	LifeCost: "{0} HP"
+	CombustionProgress: Combustion {0}%
+}
+
+Messages: {
+	NoSpace: There is no room to land near the target.
+	Incomplete: Teleportation did not finish. Your Combustion was preserved.
+	Blocked: Cannot teleport near that target. Your Combustion was preserved.
+	Sacrifice: "{0} completed Deathless Sacrifice."
+}
+
 Projectiles: {
-	MokouBirdSnipeProjectile.DisplayName: 鸟狙
-	MokouReflectionFlameProjectile.DisplayName: 舍身之反射
-	MokouIgniteTalismanProjectile.DisplayName: 着火符
-	MokouIgniteExplosionProjectile.DisplayName: 这种世道赶紧烧个精光吧！
-	MokouFlameClawProjectile.DisplayName: Mokou Flame Claw Projectile
-	MokouKafuuKaiseyKickProjectile.DisplayName: 凯风快晴飞踢
-	MokouKickExplosionProjectile.DisplayName: 富士火山
-	MokouPhoenixVortexProjectile.DisplayName: 火焰大旋风
-	MokouSacrificeDashProjectile.DisplayName: Mokou Sacrifice Dash Projectile
-	MokouPillarMissileProjectile.DisplayName: Mokou Pillar Missile Projectile
-	MokouSacrificeChargeProjectile.DisplayName: Mokou Sacrifice Charge Projectile
-	MokouSacrificeFlameProjectile.DisplayName: Mokou Sacrifice Flame Projectile
-	MokouResurrectionFlameProjectile.DisplayName: Mokou Resurrection Flame Projectile
-	MokouPhoenixWingProjectile.DisplayName: Mokou Phoenix Wing Projectile
+	MokouBirdSnipeProjectile.DisplayName: Firebird Snipe
+	MokouReflectionFlameProjectile.DisplayName: Sacrificial Reflection
+	MokouIgniteTalismanProjectile.DisplayName: Ignition Talisman
+	MokouIgniteExplosionProjectile.DisplayName: Burn This World to Ashes!
+	MokouFlameClawProjectile.DisplayName: Flame Claw
+	MokouKafuuKaiseyKickProjectile.DisplayName: South Wind, Clear Sky Kick
+	MokouKickExplosionProjectile.DisplayName: Mount Fuji
+	MokouPhoenixVortexProjectile.DisplayName: Phoenix Vortex
+	MokouSacrificeDashProjectile.DisplayName: Sacrificial Dash
+	MokouPillarMissileProjectile.DisplayName: Flame Pillar Missile
+	MokouSacrificeChargeProjectile.DisplayName: Sacrificial Charge
+	MokouSacrificeFlameProjectile.DisplayName: Sacrificial Flame
+	MokouResurrectionFlameProjectile.DisplayName: Flame of Resurrection
+	MokouPhoenixWingProjectile.DisplayName: Phoenix Wing
 }

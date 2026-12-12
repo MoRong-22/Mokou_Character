@@ -28,16 +28,11 @@ public sealed class MokouSacrificeReflectionSkill : CharacterRely.Content.SkillS
     public bool IsPerformingAction => IsActive;
     public bool IsOverdriveReady => IsActive ? overdriveCast || awaitingArm && requestedOverdrive
         : Owner is Mokou character && character.SelfExplosionStacks >= OverdriveStackCost;
-    public override string Name => IsOverdriveReady ? "爆燃反射" : base.Name;
+    public override string Name => IsOverdriveReady ? MokouText.Get("Skills.Reflection.Overdrive") : base.Name;
     internal bool IsGuarding => IsActive && counterTick < 0 && ElapsedTicks < GuardTicks && !Player.CCed;
     internal float DamageTaken => overdriveCast ? 0.30f : 0.60f;
 
-    public MokouSacrificeReflectionSkill() : base(new SkillInfo(SkillId, "舍身之反射",
-        "侧身架势0.25秒，期间可以跑跳。首次受到敌怪接触或敌对弹幕攻击时，承受该次伤害的60%；" +
-        "存活则向来袭方向反扑火焰，并获得1层自爆点数。起手已有2点时变为爆燃反射：承伤降至30%，" +
-        "成功接招消耗2点，向来袭方向轰出约240像素的扇形火浪，造成普通反击3倍伤害，本次不产点。" +
-        "落空不扣点。闪避、环境伤害、持续伤害与自扣血不触发。释放不扣血，冷却4秒。" +
-        "联机强化在服务器确认后生效，提前接招按普通版结算。反击使用魔法技能伤害，不结算人体自燃。",
+    public MokouSacrificeReflectionSkill() : base(new SkillInfo(SkillId, "{$Mods.Mokou_Character.Skills.Reflection.Name}", "{$Mods.Mokou_Character.Skills.Reflection.Description}",
         cooldownTicks: CooldownTicks, durationTicks: GuardTicks + OverdriveFollowThroughTicks + 1, cost: 0)) { }
 
     protected override bool CanUse()

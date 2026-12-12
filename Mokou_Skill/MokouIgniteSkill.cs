@@ -10,7 +10,7 @@ namespace Mokou_Character.Skill;
 public sealed partial class MokouIgniteSkill : CharacterRely.Content.SkillSystem.Skill, IMokouActionSkill
 {
     public const string SkillId = "ignite_talisman";
-    public const string DetonationName = "这种世道赶紧烧个精光吧！";
+    public static string DetonationName => MokouText.Get("Skills.Ignite.Detonation");
     public const int LifeCost = 50, DetonationStacks = 8;
     public const int CooldownTicks = 60, BurnTicks = 5 * 60, GroundTicks = 10 * 60;
     private const int ConfirmationTimeout = 10 * 60;
@@ -23,12 +23,7 @@ public sealed partial class MokouIgniteSkill : CharacterRely.Content.SkillSystem
     public override string Name => IsDetonationReady ? DetonationName : base.Name;
     public bool IsPerformingAction => IsThrowing || awaitingConfirmation || IsChanneling;
 
-    public MokouIgniteSkill() : base(new SkillInfo(SkillId, "着火符",
-        "每次释放立即消耗50生命，至少保留1生命，冷却1秒。沿鼠标方向掷出火符，贴到敌怪后使其燃烧5秒。" +
-        "落地火符保留10秒，自己拾取获得1点自爆点数，持有点数时照亮周围。" +
-        "自爆点数达到8点后，同一技能改为「这种世道赶紧烧个精光吧！」：消耗8点，原地沉身蓄力5秒，期间无法移动或使用物品；上下贯穿自身的光柱同步持续5秒，左右各覆盖五个玩家身位。" +
-        "每个敌人只受到一次最大生命10%的自爆伤害，多节敌怪共享一次判定。人体自燃满值时，自爆沿用强化焰色并提高50%伤害（最大生命15%），结束后按强化技能规则结算。" +
-        "普通投符不消耗已积满的人体自燃强化。自爆点数死亡或离开世界后清空。",
+    public MokouIgniteSkill() : base(new SkillInfo(SkillId, "{$Mods.Mokou_Character.Skills.Ignite.Name}", "{$Mods.Mokou_Character.Skills.Ignite.Description}",
         iconPath: "Mokou_Character/Assets/Skills/IgniteTalisman",
         cooldownTicks: CooldownTicks, durationTicks: ConfirmationTimeout + MokouIgniteExplosionProjectile.Lifetime + 2,
         cost: 0)) { }

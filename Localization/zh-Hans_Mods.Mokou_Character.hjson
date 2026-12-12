@@ -1,0 +1,193 @@
+Character: {
+	Name: 藤原妹红
+	Description: 服下蓬莱之药、得以长生不死的蓬莱人。
+}
+
+Keybinds: {
+	SkillSlot1.DisplayName: 技能栏位 1
+	SkillSlot2.DisplayName: 技能栏位 2
+	SkillSlot3.DisplayName: 技能栏位 3
+	SkillSlot4.DisplayName: 技能栏位 4
+	SkillSlot5.DisplayName: 技能栏位 5
+}
+
+Items: {
+	ShadowFlame_Bottle: {
+		DisplayName: 暗影焰武器瓶
+		Tooltip: 饮用后 20 分钟内，每次命中敌人都会施加 2 秒暗影焰
+	}
+}
+
+Buffs: {
+	WeaponImbueShadowFlame: {
+		DisplayName: 武器灌注：暗影焰
+		Description: 攻击命中时，敌人受到 2 秒暗影焰；再次命中会刷新持续时间
+	}
+
+	PhoenixFormBuff: {
+		DisplayName: 不死鸟形态
+		Description: 独立生命恢复翻倍，飞行时间无限
+	}
+}
+
+Skills: {
+	Claw: {
+		Name: 自伤的火爪
+		Description:
+			'''
+			左右手交替斜砍，每爪留下三道火痕，攻击身前 80 像素内的敌人。
+			至少有 4 点怒意时，消耗 4 点，从瞄准方向开始向周身连抓 10 次。人体自燃蓄满且未触发环爪时，改为双手交叉斩。所有形态都保留已积攒的自燃进度。
+			消耗 10 生命，至少保留 1 生命；冷却 1 秒。所有形态的单击基础伤害均从 24 起，随 Boss 进度成长，受魔法和通用伤害加成。最后一道爪痕消失后结算自燃和强化回血。
+			'''
+	}
+
+	Kick: {
+		Name: 凯风快晴踢
+		Description:
+			'''
+			地面起手蓄力上冲并旋踢，可在空中停留 1.5 秒；再次按键向鼠标飞踢。空中起手直接发动「富士火山」。
+			落地喷出约两人宽、五人高的火柱，持续 2 秒，每 0.5 秒命中同一敌人一次。两道上升的火环标示剩余时间。落地收势后即可使用其他技能。
+			人体自燃蓄满时整套伤害提高 50%；火柱燃尽时在顶端引发半径 64 像素的爆炸，并射出 6 枚穿墙飞弹，每枚造成火柱伤害的 50%。
+			消耗 50 生命，至少保留 1 生命；冷却 5 秒。伤害随 Boss 进度成长，受魔法和通用伤害加成。火柱和飞弹消失后结算自燃和强化回血。
+			'''
+	}
+
+	Possession: {
+		Name: 不死鸟附体
+		Description:
+			'''
+			原地吟唱 3 秒。旋风每 0.5 秒攻击一次，并吸引附近可被击退的敌人。有至少 4 点怒意时，起手消耗 4 点，在普通旋风结束后追加持续 2 秒的高速大旋风。
+			吟唱完成后进入不死鸟形态 30 秒：展开火翼，飞行时间无限，独立回血翻倍。消耗 200 生命，至少保留 1 生命；冷却 45 秒。旋风伤害随 Boss 进度成长，受魔法和通用伤害加成。所有旋风结束后结算自燃和强化回血。
+			'''
+	}
+
+	Strike: {
+		Name: 不死身的舍身击
+		Description:
+			'''
+			朝按键时的鼠标方向冲刺，最远 1200 像素。撞上敌人造成伤害并继续前进，遇到物块停下。末段逐渐减速，收招时可移动，也可提前按键衔接下一段。
+			每次冲刺消耗 50 生命，至少保留 1 生命。3 秒内可再次发动，普通最多 3 次；人体自燃蓄满时最多 5 次，整套伤害提高 50%。次数用尽、超时或中断后进入 30 秒冷却。
+			伤害随 Boss 进度成长，受魔法和通用伤害加成。所有冲刺和拖尾结束后结算自燃和强化回血。
+			'''
+	}
+
+	Resurrection: {
+		Name: 焚身重生
+		Description:
+			'''
+			焚烧自身，传送到鼠标所指的位置。打开全屏地图时，可直接选取地图上的落点。
+			传送成功后消耗全部可用的人体自燃进度，恢复相当于消耗值一半的生命，向下取整。零进度也可使用，不消耗生命，不触发死亡或不死鸟重生。冷却 30 秒。
+			'''
+	}
+
+	Ignite: {
+		Name: 着火符
+		Description:
+			'''
+			向鼠标投出火符，贴中敌人使其燃烧 5 秒。落地的火符停留 10 秒，自己拾取可获 1 点怒意；持有点数时会照亮周围。
+			攒满 8 点后，技能变为「这种世道赶紧烧个精光吧！」：消耗 8 点，在原地蓄力 5 秒，期间无法移动或使用物品。贯穿自身上下的光柱持续 5 秒，左右各覆盖五个身位。
+			每次命中造成目标最大生命 10% 的伤害。普通敌人每次释放最多命中一次；多节敌怪的各个体节可分别命中一次，共用生命条时按本体最大生命计算。人体自燃蓄满时提升至 15%，并使用强化焰色；普通投符保留已蓄满的自燃。每次释放消耗 50 生命，至少保留 1 生命；冷却 1 秒。死亡或离开世界后清空怒意。
+			'''
+		Detonation: 这种世道赶紧烧个精光吧！
+	}
+
+	Reflection: {
+		Name: 舍身之反射
+		Description:
+			'''
+			侧身格挡 0.25 秒，期间可跑跳。首次受到敌怪接触或敌对弹幕攻击时，仅承受 60% 伤害。若存活，向来袭方向打出火焰反击并获得 1 点怒意。
+			起手有 2 点时变为「爆燃反射」：只承受 30% 伤害；成功接招才消耗 2 点，向来袭方向打出约 240 像素的扇形火浪，造成 3 倍反击伤害，本次不再产点。联机时，服务器确认强化前接招按普通反击结算。
+			闪避、环境伤害、持续伤害与自行扣血不会触发反击。反击按魔法技能结算，不消耗生命，也不结算人体自燃；冷却 4 秒。
+			'''
+		Overdrive: 爆燃反射
+	}
+
+	Bird: {
+		Name: 鸟狙
+		Description:
+			'''
+			朝鼠标连射三轮火鸟，每轮三发。同轮方向固定，轮间可重新瞄准或转身，射击期间可移动。火鸟会略微追踪前方约 240 像素内可见的敌人，首次命中后消散并使敌人燃烧 3 秒；撞墙也会消散。
+			消耗 50 生命，至少保留 1 生命；冷却 6 秒。伤害随 Boss 进度成长，受魔法和通用伤害加成。最后一轮收招后即可使用其他技能。人体自燃蓄满时整轮伤害提高 50%，保持强化焰色；最后一只火鸟消失后结算自燃，强化时恢复 100 生命。
+			'''
+	}
+}
+
+Passives: {
+	Hourai: {
+		Name: 蓬莱人
+		Description:
+			'''
+			妹红服下蓬莱之药，获得不老不死之身。出血与野性咬噬的剩余时间每帧减半。
+			防御归零；清零前每有 8 点防御，独立回血每秒增加 1 点，基础为每秒 3 点。低于 50% 生命时独立回血为 1.5 倍，10% 及以下为 2 倍，并与不死鸟形态的翻倍相乘。
+			保留原版回血；人体自燃蓄满时暂停持续回血。敌怪接触或敌对弹幕单次最多造成相当于最大生命 30% 的伤害。
+			'''
+	}
+
+	Flame: {
+		Name: 妖术·火焰
+		Description:
+			'''
+			驱散着火、狱炎、燃烧和两种霜火减益。受到咒火或暗影焰时，将其转化为持续 20 秒的对应武器灌注。
+			相应的药剂也能改变妹红的焰色。持有咒火或暗影焰时，武器和技能命中会对敌人施加对应减益 2 秒，再次命中会刷新持续时间。
+			'''
+	}
+
+	Rebirth: {
+		Name: 不死鸟重生
+		Description:
+			'''
+			受到致命伤害时保留 1 生命，原地重生 6 秒；期间无法行动，但不会受伤。
+			重生结束后恢复全部生命，并获得 30 秒不死鸟形态：展开火翼，飞行时间无限，独立回血翻倍。从触发时起进入 5 分钟冷却。
+			'''
+	}
+
+	Combustion: {
+		Name: 人体自燃
+		Description:
+			'''
+			耗血技能在成功起手时扣血，整套结束后将消耗的生命计入自燃进度。累计 300 生命时蓄满，持续回血暂停。
+			下一次可强化的技能会使用强化焰色；除火爪外，整套伤害提高 50%。全部结束后恢复 100 生命，不超过生命上限。火爪保留已有进度；其他消耗强化的技能清除旧进度，本次起手消耗计入下一轮。
+			'''
+	}
+}
+
+UI: {
+	CardClaw: 火爪
+	CardKick: 快晴
+	CardPossession: 附体
+	CardStrike: 舍身
+	CardResurrection: 重生
+	DetonationLine1: 这种世道赶紧
+	DetonationLine2: 烧个精光吧！
+	Glyph: 符
+	Empty: 未装配
+	Casting: 释放中
+	Cooling: 冷却中
+	Ready: 就绪
+	LifeCost: "{0} 生命"
+	CombustionProgress: 人体自燃 {0}%
+}
+
+Messages: {
+	NoSpace: 目标附近没有足够的落脚空间。
+	Incomplete: 传送未完成，已保留自燃进度。
+	Blocked: 无法传送到目标附近，已保留自燃进度。
+	Sacrifice: "{0}完成了不死身的舍身击。"
+}
+
+Projectiles: {
+	MokouBirdSnipeProjectile.DisplayName: 鸟狙
+	MokouReflectionFlameProjectile.DisplayName: 舍身之反射
+	MokouIgniteTalismanProjectile.DisplayName: 着火符
+	MokouIgniteExplosionProjectile.DisplayName: 这种世道赶紧烧个精光吧！
+	MokouFlameClawProjectile.DisplayName: 火焰爪痕
+	MokouKafuuKaiseyKickProjectile.DisplayName: 凯风快晴飞踢
+	MokouKickExplosionProjectile.DisplayName: 富士火山
+	MokouPhoenixVortexProjectile.DisplayName: 火焰大旋风
+	MokouSacrificeDashProjectile.DisplayName: 舍身冲刺
+	MokouPillarMissileProjectile.DisplayName: 火柱飞弹
+	MokouSacrificeChargeProjectile.DisplayName: 舍身蓄力
+	MokouSacrificeFlameProjectile.DisplayName: 舍身之焰
+	MokouResurrectionFlameProjectile.DisplayName: 重生之焰
+	MokouPhoenixWingProjectile.DisplayName: 不死鸟之翼
+}

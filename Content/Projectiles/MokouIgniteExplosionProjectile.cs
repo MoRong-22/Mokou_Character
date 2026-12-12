@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -16,11 +15,10 @@ using Terraria.ModLoader;
 
 namespace Mokou_Character.Skill;
 
-/// <summary>八层自爆：以妹红为中心的圆形火场；每个独立敌人只承受一次百分比伤害。</summary>
+/// <summary>消耗 8 点怒意的光柱：每个命中的敌怪体节独立结算一次百分比伤害。</summary>
 public sealed class MokouIgniteExplosionProjectile : ModProjectile
 {
     public const int Lifetime = IgniteExplosionShape.Lifetime;
-    private readonly HashSet<int> hitRoots = new();
     private Asset<Effect> effectAsset;
     private Color darkColor, flameColor;
     private bool hasColors;
@@ -43,6 +41,7 @@ public sealed class MokouIgniteExplosionProjectile : ModProjectile
         Projectile.timeLeft = Lifetime;
         Projectile.tileCollide = false;
         Projectile.ignoreWater = true;
+        // 局部免疫按 NPC 槽位记录：每段可中一次，同一段在这一束光柱内不再受击。
         Projectile.usesLocalNPCImmunity = true;
         Projectile.localNPCHitCooldown = -1;
     }
@@ -85,15 +84,11 @@ public sealed class MokouIgniteExplosionProjectile : ModProjectile
     public override bool? Colliding(Rectangle projHitbox, Rectangle targetHitbox)
         => IgniteExplosionShape.Hitbox(Projectile.Center, HalfWidth).Intersects(targetHitbox);
 
-    private static int RootIndex(NPC target)
-        => (uint)target.realLife < Main.maxNPCs ? target.realLife : target.whoAmI;
-
-    public override bool? CanHitNPC(NPC target) => hitRoots.Contains(RootIndex(target)) ? false : null;
-
     public override void ModifyHitNPC(NPC target, ref NPC.HitModifiers modifiers)
     {
-        NPC root = Main.npc[RootIndex(target)];
-        int damage = IgniteExplosionShape.Damage(root.lifeMax, Empowered, Mokou.EmpoweredSkillDamageMultiplier);
+        // 共用生命条只影响百分比伤害的基数，不合并不同体节的命中。
+        int maximumLife = (uint)target.realLife < Main.maxNPCs ? Main.npc[target.realLife].lifeMax : target.lifeMax;
+        int damage = IgniteExplosionShape.Damage(maximumLife, Empowered, Mokou.EmpoweredSkillDamageMultiplier);
         modifiers.DisableCrit();
         // 百分比伤害经正常命中/联机管线处理，不被防御、浮动或暴击改成其他百分比。
         modifiers.ModifyHitInfo += (ref NPC.HitInfo hit) =>
@@ -103,9 +98,6 @@ public sealed class MokouIgniteExplosionProjectile : ModProjectile
             hit.Crit = false;
         };
     }
-
-    public override void OnHitNPC(NPC target, NPC.HitInfo hit, int damageDone)
-        => hitRoots.Add(RootIndex(target));
 
     public override void AI()
     {

@@ -1,4 +1,5 @@
 ﻿using Mokou_Character.Content.Mokou_Buff;
+using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
 
@@ -20,8 +21,16 @@ public class ShadowFlame_Bottle : ModItem
         Item.maxStack = 999;
     }
 
-    public override void AddRecipes()
+}
+
+public sealed class ShadowFlameBottleShop : GlobalNPC
+{
+    public override void ModifyShop(NPCShop shop)
     {
-        
+        if (shop.FullName != NPCShopDatabase.GetShopName(NPCID.Clothier))
+            return;
+
+        var bottle = new Item(ModContent.ItemType<ShadowFlame_Bottle>()) { shopCustomPrice = Item.buyPrice(gold: 1) };
+        shop.Add(bottle, Condition.Hardmode);
     }
 }

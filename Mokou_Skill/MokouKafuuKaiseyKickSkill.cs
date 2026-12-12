@@ -33,8 +33,7 @@ public sealed class MokouKafuuKaiseyKickSkill : CharacterRely.Content.SkillSyste
 
     private static readonly SkillInfo InfoData = new(
         SkillId,
-        "凯风快晴踢",
-        "地面释放：蓄力上冲并旋踢一圈，再次按键朝鼠标位置飞踢，旋踢后可滞空等待1.5秒。空中释放：直接使用富士火山，朝当前鼠标位置飞踢。落地喷出约两人宽、五人高的火柱，燃烧2秒，两道上升火环表示燃烧进度；落地收势后可释放其他技能。燃烧期间持续命中火柱范围内的敌人，对同一敌人每0.5秒造成一次伤害，基础数值随世界BOSS进度成长，只受魔法与通用伤害加成（通用只计一次）。普通火柱燃尽消散；人体自燃强化时，燃尽后在顶部爆开，造成一次半径64像素的伤害，并向四周射出6枚穿墙飞弹，每枚造成火柱伤害的50%，整套伤害提高50%。成功释放时立即消耗50点生命，至少保留1点生命；火柱和飞弹全部结束后结算自燃进度与强化回血。",
+        "{$Mods.Mokou_Character.Skills.Kick.Name}", "{$Mods.Mokou_Character.Skills.Kick.Description}",
         cooldownTicks: 300,
         durationTicks: Duration,
         maxCount: 1,

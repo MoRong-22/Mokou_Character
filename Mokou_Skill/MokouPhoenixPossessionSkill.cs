@@ -38,8 +38,7 @@ public sealed class MokouPhoenixPossessionSkill : CharacterRely.Content.SkillSys
     private Projectile vortex;
 
     public MokouPhoenixPossessionSkill() : base(new SkillInfo(
-        SkillId, "不死鸟附体",
-        "原地吟唱 3 秒，龙卷每0.5秒伤害接触的敌人，并吸附附近可被击退的敌人。伤害随世界BOSS进度成长，只受魔法与通用伤害加成（通用只计一次）。持有至少4层自爆值时，起手消耗4层，普通龙卷结束后炸气并出现持续2秒的高速大龙卷。吟唱完成后获得不死鸟形态，持续 30 秒：独立回血翻倍，飞行时间无限，并展开火焰翅膀。成功释放时立即消耗200点生命，至少保留1点生命；龙卷全部结束后结算自燃进度与强化回血，冷却45秒。",
+        SkillId, "{$Mods.Mokou_Character.Skills.Possession.Name}", "{$Mods.Mokou_Character.Skills.Possession.Description}",
         cooldownTicks: CooldownTicks, durationTicks: ChantTicks + OverdriveTicks + 1, maxCount: 1, cost: 0)) { }
 
     protected override bool CanUse()

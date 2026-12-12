@@ -27,7 +27,11 @@ internal enum LocomotionState { Idle, Move, Rise, Fall, Fly }
 
 /// <summary>玩家运动快照；本模块不修改玩家速度、碰撞或技能数值。</summary>
 internal readonly record struct LocomotionInput(Vector2 Velocity, bool Grounded,
-    bool PoweredFlight, bool Suspended, bool UpperBodyAction);
+    bool PoweredFlight, bool Suspended, bool UpperBodyAction)
+{
+    // 有些技能只叠加在手臂上，不需要让整个上半身退出基础动画。
+    internal bool SkillPoseActive { get; init; }
+}
 
 /// <summary>
 /// Tick 每游戏帧推进一次；Apply 只重建世界矩阵，重复绘制不会累加旋转。
@@ -41,11 +45,12 @@ internal sealed class MokouLocomotion
     private readonly float[] rotations, positionsX, positionsY, scalesX;
     private readonly bool[] legBones;
     private readonly Leg frontLeg, backLeg;
-    private readonly Bone hips, chest, head, frontArm, backArm, frontHand, backHand;
+    private readonly Bone hips, chest, head, frontArm, backArm, frontHand, backHand, backWrist;
     private readonly Bone[] hair, wings;
-    private float clock, stepPhase, wingPhase, speed, landing, previousY;
+    private float clock, stepPhase, wingPhase, speed, landing, previousY, jumpStrength;
     private bool groundedLast, initialized;
     internal LocomotionState State { get; private set; }
+    internal bool CanPocketHands(bool busy) => !busy && State is LocomotionState.Move or LocomotionState.Fly;
 
     internal MokouLocomotion(Skeleton skeleton, float scale, MokouLocomotionSettings settings)
     {
@@ -59,6 +64,7 @@ internal sealed class MokouLocomotion
         hips = Find("body_2"); chest = Find("body_1"); head = Find("head");
         frontArm = Find("front_arm"); backArm = Find("back_arm");
         frontHand = Find("front_hand"); backHand = Find("back_hand");
+        backWrist = Find("back_wrist");
         hair = new[] { Find("back_fair_2"), Find("back_fair_3"), Find("back_fair_4"), Find("back_fair_5"), Find("back_fair_6") };
         wings = new[] { Find("front_wing_1"), Find("back_wing_1"), Find("front_wing_2"), Find("back_wing_2") };
         pose.UpdateWorldTransform();
@@ -82,7 +88,7 @@ internal sealed class MokouLocomotion
         State = SelectState(input, State);
         if (input.Suspended)
         {
-            initialized = false; groundedLast = input.Grounded; previousY = input.Velocity.Y; landing = 0f;
+            initialized = false; groundedLast = input.Grounded; previousY = input.Velocity.Y; landing = jumpStrength = 0f;
             return;
         }
         clock = (clock + dt) % 120f;
@@ -91,11 +97,11 @@ internal sealed class MokouLocomotion
         landing = Math.Max(0f, landing - dt * 4f);
         previousY = input.Velocity.Y; groundedLast = input.Grounded;
         float move = State == LocomotionState.Move ? Math.Clamp(speed / 3f, 0.15f, 1f) : 0f;
-        if (move > 0f) stepPhase = (stepPhase + dt * Math.Clamp(0.9f + speed * 0.32f, 0.9f, 3.4f)) % 1f;
+        // 步频与实际水平速度持续关联，保留上限防止极端速度产生动画闪烁。
+        if (move > 0f) stepPhase = (stepPhase + dt * Math.Clamp(0.45f + speed * 0.25f, 0.45f, 6f)) % 1f;
         wingPhase = (wingPhase + dt * Math.Clamp(settings.WingFrequency, 0.2f, 6f)) % 1f;
         pose.SetBonesToSetupPose();
         float breath = MathF.Sin(clock * MathHelper.TwoPi / 3.2f);
-        float stride = MathF.Cos(stepPhase * MathHelper.TwoPi);
         float wind = Math.Clamp(speed / 8f, 0f, 1f);
         float lean;
         if (input.Grounded)
@@ -106,31 +112,28 @@ internal sealed class MokouLocomotion
             lean = -settings.RunLean * move * Math.Clamp(speed / 6f, 0.35f, 1f);
             chest.Rotation += lean + breath * 0.65f * (1f - move);
             head.Rotation -= lean * 0.78f + breath * 0.4f;
-            frontArm.Rotation += 2f - stride * 25f * move + breath * 1.2f * (1f - move);
-            backArm.Rotation += -2f + stride * 23f * move - breath * 0.9f * (1f - move);
-            frontHand.Rotation += 7f + 14f * move + Math.Max(0, stride) * 12f * move;
-            backHand.Rotation += 10f + 17f * move + Math.Max(0, -stride) * 10f * move;
+            frontArm.Rotation += 2f + breath * 1.2f;
+            frontHand.Rotation += 7f;
+            jumpStrength = 0f;
+            if (State == LocomotionState.Idle) RelaxBackArm(breath);
         }
         else
         {
             bool flight = State == LocomotionState.Fly;
-            float rise = Math.Clamp(-input.Velocity.Y / 8f, 0f, 1f);
             float fall = Math.Clamp(input.Velocity.Y / 10f, 0f, 1f);
             lean = -(flight ? 4f + settings.FlightLean * wind : 5f * wind);
             hips.Rotation += lean; chest.Rotation -= flight ? 3f : 1f;
             head.Rotation -= lean * 0.85f;
-            // 空中不蹬步：飞行前腿收起、后腿稍垂；起跳收腿、下落伸腿。
-            frontLeg.Upper.Rotation += flight ? 30f : 17f * rise - 5f * fall;
-            frontLeg.Lower.Rotation += flight ? -52f : -35f * rise - 7f * fall;
-            backLeg.Upper.Rotation += flight ? -12f : -12f * rise + 8f * fall;
-            backLeg.Lower.Rotation += flight ? -24f : -19f * rise - 12f * fall;
-            frontLeg.Foot.Rotation += flight ? 12f : 10f * rise - 4f * fall;
-            backLeg.Foot.Rotation += flight ? 6f : -3f * fall;
-            frontArm.Rotation += flight ? -17f - 9f * wind : -9f * rise - 18f * fall;
-            backArm.Rotation += flight ? 13f + 8f * wind : 8f * rise + 16f * fall;
-            frontHand.Rotation += flight ? 24f : 12f + 8f * rise;
-            backHand.Rotation += flight ? 32f : 16f + 8f * rise;
-            hips.Y += (flight ? MathF.Sin(wingPhase * MathHelper.TwoPi - 0.6f) * 0.45f : 0f) / modelScale;
+            if (flight)
+            {
+                jumpStrength = 0f;
+                frontLeg.Upper.Rotation += 30f; frontLeg.Lower.Rotation -= 52f; frontLeg.Foot.Rotation += 12f;
+                backLeg.Upper.Rotation -= 12f; backLeg.Lower.Rotation -= 24f; backLeg.Foot.Rotation += 6f;
+                frontArm.Rotation -= 17f + 9f * wind; backArm.Rotation += 13f + 8f * wind;
+                frontHand.Rotation += 24f; backHand.Rotation += 32f;
+                hips.Y += MathF.Sin(wingPhase * MathHelper.TwoPi - 0.6f) * 0.45f / modelScale;
+            }
+            else PoseJump(input.Velocity.Y, fall);
         }
         // 马尾逐节滞后，翼尖也滞后翼根；不让整束头发与整片翅膀像硬板同步旋转。
         for (int i = 0; i < hair.Length; i++)
@@ -142,6 +145,12 @@ internal sealed class MokouLocomotion
             hips.X = hips.Data.X; hips.Y = hips.Data.Y; hips.Rotation = hips.Data.Rotation;
         }
         pose.UpdateWorldTransform();
+        if (CanPocketHands(input.UpperBodyAction || input.SkillPoseActive))
+        {
+            // 袋口固定在骨盆上；起飞前倾、拍翼起伏时袖口也跟着裤子走。
+            AimSleeveAtPocket(frontArm, frontHand, frontLeg.Upper.Data.X, frontLeg.Upper.Data.Y);
+            AimSleeveAtPocket(backArm, backHand, backLeg.Upper.Data.X + 9f, backLeg.Upper.Data.Y - 9f);
+        }
         if (input.Grounded)
         {
             PlantFoot(frontLeg, stepPhase, move);
@@ -159,6 +168,44 @@ internal sealed class MokouLocomotion
             : input.Velocity.Y < -0.65f ? LocomotionState.Rise : LocomotionState.Fall;
         float threshold = previous == LocomotionState.Move ? 0.10f : 0.22f;
         return Math.Abs(input.Velocity.X) > threshold ? LocomotionState.Move : LocomotionState.Idle;
+    }
+
+    private void AimSleeveAtPocket(Bone arm, Bone forearm, float hipX, float hipY)
+    {
+        hips.LocalToWorld(hipX, hipY, out float x, out float y);
+        IkConstraint.Apply(arm, forearm, x, y, 1, false, 0f, 1f);
+        // IK 写入世界姿势；缓存的是局部旋转，交给原有过渡和持物层使用。
+        arm.Rotation = arm.AppliedRotation;
+        forearm.Rotation = forearm.AppliedRotation;
+    }
+
+    private void RelaxBackArm(float breath)
+    {
+        // 上臂顺着躯干下垂，前臂留一点弧度，腕骨随袖口朝下。
+        backArm.Rotation = -181.5f - 0.55f * breath;
+        backHand.Rotation = 6f + 0.35f * breath;
+        backWrist.Rotation = 7f;
+    }
+
+    private void PoseJump(float verticalSpeed, float fall)
+    {
+        // 向上的冲量带起手臂和膝盖。越过顶点后才逐渐放下；直接走下平台不会先抬手。
+        float push = MathHelper.SmoothStep(0f, 1f, Math.Clamp(-verticalSpeed / 6f, 0f, 1f));
+        jumpStrength = Math.Max(jumpStrength, push);
+        float release = MathHelper.SmoothStep(0f, 1f, Math.Clamp((verticalSpeed + 2f) / 9f, 0f, 1f));
+        float lift = jumpStrength * (1f - release);
+        RelaxBackArm(0f);
+        frontArm.Rotation += 2f + 33f * lift;
+        frontHand.Rotation += 7f + 18f * lift - 15f * fall;
+        backArm.Rotation += 23f * lift;
+        backHand.Rotation += 38f * lift;
+        backWrist.Rotation += 5f * lift;
+        frontLeg.Upper.Rotation += 34f * lift - 3f * fall;
+        frontLeg.Lower.Rotation -= 58f * lift + 6f * fall;
+        frontLeg.Foot.Rotation += 13f * lift - 4f * fall;
+        backLeg.Upper.Rotation += -9f * lift + 6f * fall;
+        backLeg.Lower.Rotation -= 28f * lift + 9f * fall;
+        backLeg.Foot.Rotation += 4f * lift - 3f * fall;
     }
 
     private void PoseWings(bool grounded, bool powered)

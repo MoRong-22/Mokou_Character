@@ -51,7 +51,7 @@ public partial class Mokou
         else if (grounded || SuspendLocomotion) flightPoseHold = 0;
         else if (flightPoseHold > 0) flightPoseHold--;
         var input = new LocomotionInput(new Vector2(Player.velocity.X, Player.velocity.Y * Player.gravDir),
-            grounded, flightPoseHold > 0, SuspendLocomotion, IsHandSkillActive);
+            grounded, flightPoseHold > 0, SuspendLocomotion, IsHandSkillActive) { SkillPoseActive = IsSkillPoseActive };
         locomotion.Tick(input, 1f / 60f);
         MovementMachine.ChangeState(locomotion.State switch
         {
@@ -64,5 +64,13 @@ public partial class Mokou
     }
 
     private void ApplyLocomotion()
-        => locomotion?.Apply(SuspendLocomotion || startingSkillLifeUse, IsHandSkillActive);
+    {
+        bool suspended = SuspendLocomotion || startingSkillLifeUse;
+        locomotion?.Apply(suspended, IsHandSkillActive);
+        // 行走和飞行用同一个插兜条件；武器可以单独接管前手或后手。
+        bool pockets = locomotion?.CanPocketHands(suspended || IsSkillPoseActive) == true;
+        VanillaItemActionFrame frame = VanillaItemActionFrame.Capture(Player);
+        locomotionAnimator.SetSlotVisible("hand-near", !pockets || frame.FrontArm.Active);
+        locomotionAnimator.SetSlotVisible("hand-far", !pockets || frame.BackArm.Active);
+    }
 }

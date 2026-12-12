@@ -61,11 +61,15 @@ internal static class MokouSkillBalance
 internal readonly record struct MokouSkillDamageSnapshot(
     MokouSkillDamageProfile Base, bool Empowered, StatModifier Magic)
 {
+    // 火爪形态只决定出招方式，不叠加合击或自燃倍率。
+    internal int ResolveClawHit() => Scale(Base.Claw, 1f);
+
     internal int Resolve(int baseDamage, int hitCount = 1)
     {
-        float damage = Magic.ApplyTo(baseDamage);
         float multiplier = Empowered ? Character.Mokou.EmpoweredSkillDamageMultiplier : 1f;
-        // 强化双手火爪把两次命中合并为一次，额外固定伤害也按两击计，不丢失一只手的加成。
-        return Math.Max(1, (int)MathF.Round(damage * multiplier * hitCount));
+        return Scale(baseDamage, multiplier, hitCount);
     }
+
+    private int Scale(int baseDamage, float multiplier, int hitCount = 1)
+        => Math.Max(1, (int)MathF.Round(Magic.ApplyTo(baseDamage) * multiplier * hitCount));
 }

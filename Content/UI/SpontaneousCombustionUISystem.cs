@@ -46,7 +46,7 @@ public sealed class SpontaneousCombustionUISystem : ModSystem
         if (!TryGetCharacter(context, out Mokou character)) return;
         int percent = (int)MathF.Floor(character.SpontaneousCombustionProgress * 100f + 0.0001f);
         // 文字位于上缘火舌之外，装配菜单稍后绘制，会自然遮住这一层。
-        Utils.DrawBorderString(context.SpriteBatch, "人体自燃 " + percent + "%",
+        Utils.DrawBorderString(context.SpriteBatch, MokouText.Format("UI.CombustionProgress", percent),
             new Vector2(context.Bounds.Center.X, context.Bounds.Top - 39f),
             percent >= 100 ? character.fire_lightColor : Color.White, 0.65f, 0.5f);
     }

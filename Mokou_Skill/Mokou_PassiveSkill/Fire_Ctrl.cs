@@ -7,9 +7,8 @@ namespace Mokou_Character.Skill.Mokou_PassiveSkill;
 
 public class Fire_Ctrl : PassiveSkill
 {
-    public Fire_Ctrl() : base(id:"Fire_Ctrl",name:"妖术-火焰",
-        "妹红拥有操控火焰程度的能力\n 妹红免疫点燃 冻伤\n" +
-        "妹红在喝下咒火和暗影焰增益瓶或受到暗影焰和咒火的时候 妹红的能力会得到变化"){}
+    public Fire_Ctrl() : base(id:"Fire_Ctrl",name: "{$Mods.Mokou_Character.Passives.Flame.Name}",
+        description: "{$Mods.Mokou_Character.Passives.Flame.Description}"){}
     protected override void ApplyEffects()
     {
         if (Player.HasBuff(BuffID.ShadowFlame))
