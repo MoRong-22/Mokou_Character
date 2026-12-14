@@ -56,7 +56,6 @@ public sealed class MokouKafuuKaiseyKickSkill : CharacterRely.Content.SkillSyste
     // 只在起手时判定，地面技能自行升空后仍继续原本的旋踢流程。
     private bool startedAirborne;
     private Vector2 diveTarget, diveDirection, diveVelocity;
-    private float diveBodyRotation;
     /// <summary>落地收势后可恢复移动；火柱及其飞弹仍属于本次技能，全部结束后才结算强化。</summary>
     public bool IsPerformingAction => IsActive && !actionReleased;
 
@@ -97,14 +96,13 @@ public sealed class MokouKafuuKaiseyKickSkill : CharacterRely.Content.SkillSyste
         isLanding = actionReleased = false;
         diveRequested = reachedDiveTarget = false;
         diveTarget = diveDirection = diveVelocity = Vector2.Zero;
-        diveBodyRotation = 0f;
         spinProjectile = -1;
         diveProjectile = -1;
         landingExplosion = null;
         previousNoFallDamage = Player.noFallDmg;
         Player.velocity = Vector2.Zero;
         Player.noFallDmg = true;
-        SetBone("body_2", 0f);
+        animator.WorldPoseApplied += ApplyKickPose;
         if (startedAirborne)
         {
             diveTarget = Main.MouseWorld;
@@ -289,6 +287,7 @@ public sealed class MokouKafuuKaiseyKickSkill : CharacterRely.Content.SkillSyste
         isLanding = true;
         landingTicks = 0;
         Player.velocity = Vector2.Zero;
+        ApplyLandingPose(0f);
         KillHitbox(ref diveProjectile);
         if (Player.whoAmI == Main.myPlayer)
         {
@@ -322,85 +321,116 @@ public sealed class MokouKafuuKaiseyKickSkill : CharacterRely.Content.SkillSyste
             lifetime);
     }
 
+    // 局部顺时针弧度；只在这一帧的世界矩阵上覆盖，不把技能姿势写回待机动画。
+    private readonly record struct LegPose(float Thigh, float Shin, float Foot);
+    private readonly record struct KickPose(float Drop, float Spin, float Chest, float Head,
+        float FrontArm, float BackArm, LegPose Front, LegPose Back);
+    private KickPose pose;
+
+    private void ApplyKickPose()
+    {
+        var bones = animator.Skeleton.Bones;
+        for (int i = 0; i < bones.Count; i++)
+        {
+            var bone = bones.Items[i];
+            var rest = bone.Data;
+            float angle, y = bone.Y;
+            switch (rest.Name)
+            {
+                case "body_2": y = rest.Y - pose.Drop; angle = pose.Spin; break;
+                case "body_1": angle = pose.Chest; break;
+                case "head": angle = pose.Head; break;
+                case "front_arm": angle = pose.FrontArm; break;
+                case "back_arm": angle = pose.BackArm; break;
+                case "front_leg_1": angle = pose.Front.Thigh; break;
+                case "front_leg_2": angle = pose.Front.Shin; break;
+                case "front_foot": angle = pose.Front.Foot; break;
+                case "back_leg_1": angle = pose.Back.Thigh; break;
+                case "back_leg_2": angle = pose.Back.Shin; break;
+                case "back_foot": angle = pose.Back.Foot; break;
+                default: bone.UpdateWorldTransform(); continue;
+            }
+            bone.UpdateWorldTransform(bone.X, y, rest.Rotation - MathHelper.ToDegrees(angle),
+                bone.ScaleX, bone.ScaleY, bone.ShearX, bone.ShearY);
+        }
+    }
+
+    // 髋骨局部 +X 朝上。下蹲后反解两节腿骨到站立踝点，膝盖向前，鞋底角度不变。
+    private LegPose PlantFoot(string footName, float drop)
+    {
+        if (drop <= 0f) return default;
+        var foot = animator.Skeleton.FindBone(footName);
+        var shin = foot.Parent;
+        float a = MathHelper.ToRadians(shin.Parent.Data.Rotation);
+        float b = MathHelper.ToRadians(shin.Data.Rotation);
+        float l1 = shin.Data.X, l2 = foot.Data.X;
+        Vector2 target = a.ToRotationVector2() * l1 + (a + b).ToRotationVector2() * l2 + new Vector2(drop, 0f);
+        float cosine = (target.LengthSquared() - l1 * l1 - l2 * l2) / (2f * l1 * l2);
+        float knee = -MathF.Acos(Math.Clamp(cosine, -1f, 1f));
+        float thigh = target.ToRotation() - MathF.Atan2(l2 * MathF.Sin(knee), l1 + l2 * cosine);
+        float upper = MathHelper.WrapAngle(a - thigh), lower = b - knee;
+        return new(upper, lower, -upper - lower);
+    }
+
     private void ApplyChargePose(float progress)
     {
-        float t = Ease(progress);
-        SetBone("body_1", 0.16f * t);
-        SetBone("head", -0.58f * t);
-        SetBone("front_arm", -0.48f * t);
-        SetBone("back_arm", 0.28f * t);
-        SetBone("front_leg_1", 0.52f * t);
-        SetBone("front_leg_2", -0.76f * t);
-        SetBone("back_leg_1", -0.3f * t);
-        SetBone("back_leg_2", 0.34f * t);
+        float t = Ease(progress / 0.78f);
+        float drop = 21f * t * (1f - Ease((progress - 0.78f) / 0.22f));
+        pose = new(drop, 0f, 0.21f * t, -0.32f * t, -0.48f * t, 0.28f * t,
+            PlantFoot("front_foot", drop), PlantFoot("back_foot", drop));
+        animator.RefreshWorldPose();
     }
+
+    // 由腰部分担抬腿角度，避免裤腰和前腿共用的网格在髋部翻折。
+    private static readonly KickPose Extended = new(0f, -0.40f, 0.30f, 0f, 0.60f, -0.55f,
+        new(-1.05f, 0.04f, 0.18f), new(0.44f, 0.48f, -0.20f));
 
     private void ApplyRisePose(float progress)
     {
-        SetBone("body_1", MathHelper.Lerp(0f, -0.18f, progress));
-        SetBone("head", MathHelper.Lerp(-0.58f, -0.12f, progress));
-        SetBone("front_arm", MathHelper.Lerp(-0.48f, -0.72f, progress));
-        SetBone("back_arm", MathHelper.Lerp(0.28f, 0.78f, progress));
-        SetBone("front_leg_1", MathHelper.Lerp(0.52f, -1.95f, progress));
-        SetBone("front_leg_2", MathHelper.Lerp(-0.76f, 0.68f, progress));
-        SetBone("back_leg_1", MathHelper.Lerp(-0.3f, 0.62f, progress));
-        SetBone("back_leg_2", MathHelper.Lerp(0.34f, -0.52f, progress));
+        // 先收膝再伸腿，最后一帧正好接上旋踢。
+        float lift = Ease(progress / 0.50f), extend = Ease((progress - 0.43f) / 0.57f);
+        pose = new(0f, Extended.Spin * lift, MathHelper.Lerp(0.21f, Extended.Chest, progress),
+            MathHelper.Lerp(-0.32f, Extended.Head, progress),
+            MathHelper.Lerp(-0.48f, Extended.FrontArm, progress),
+            MathHelper.Lerp(0.28f, Extended.BackArm, progress),
+            new(MathHelper.Lerp(-0.86f * lift, Extended.Front.Thigh, extend),
+                MathHelper.Lerp(0.72f * lift, Extended.Front.Shin, extend), Extended.Front.Foot * lift),
+            new(Extended.Back.Thigh * lift, Extended.Back.Shin * lift, Extended.Back.Foot * lift));
+        animator.RefreshWorldPose();
     }
 
     private void ApplySpinPose(float progress)
     {
-        float spin = progress * MathHelper.TwoPi;
-        // body_2 是躯干和双腿共同的父骨骼，绕腰部转动整个人。
-        // 镜像由 SpinePlayer 处理，左右朝向都走完整的一圈。
-        SetBone("body_2", spin);
-        SetBone("body_1", -0.1f);
-        SetBone("head", 0f);
-        SetBone("front_arm", 0.6f);
-        SetBone("back_arm", -0.55f);
-        SetBone("front_leg_1", -1.45f);
-        SetBone("front_leg_2", 0.04f);
-        SetBone("back_leg_1", 0.55f);
-        SetBone("back_leg_2", -1.05f);
+        pose = Extended with { Spin = Extended.Spin + progress * MathHelper.TwoPi };
+        animator.RefreshWorldPose();
     }
 
     private void ApplyDivePose(float progress)
     {
-        float transition = Ease(MathHelper.Clamp(progress * 6f, 0f, 1f));
-        SetBone("body_2", 0f);
-        SetBone("body_1", MathHelper.Lerp(-0.1f, 0.32f, transition));
-        SetBone("head", targetHeadAngle * transition);
-        SetBone("front_arm", MathHelper.Lerp(0.6f, -0.28f, transition));
-        SetBone("back_arm", MathHelper.Lerp(-0.55f, 0.72f, transition));
-        SetBone("front_leg_1", MathHelper.Lerp(-1.45f, -1.08f, transition));
-        SetBone("front_leg_2", MathHelper.Lerp(0.04f, 0.06f, transition));
-        SetBone("back_leg_1", MathHelper.Lerp(0.55f, 0.86f, transition));
-        SetBone("back_leg_2", MathHelper.Lerp(-1.05f, -0.7f, transition));
-
-        // 将伸出的脚对准本次飞踢方向，水平或向上瞄准时也不会仍摆出固定的向下姿势。
+        float t = Ease(progress * 6f);
+        pose = new(0f, 0f, MathHelper.Lerp(Extended.Chest, 0.32f, t), targetHeadAngle * t,
+            MathHelper.Lerp(Extended.FrontArm, -0.28f, t), MathHelper.Lerp(Extended.BackArm, 0.72f, t),
+            Extended.Front,
+            new(MathHelper.Lerp(Extended.Back.Thigh, 0.36f, t), 0.48f, -0.20f));
+        animator.RefreshWorldPose();
+        // 从未旋转姿势对准飞踢方向，避免以上一帧的旋转为基准累加。
         animator.TryGetBoneTransform("body_2", out Matrix hip);
         animator.TryGetBoneTransform("front_foot", out Matrix foot);
         Vector2 leg = new(foot.M41 - hip.M41, foot.M42 - hip.M42);
-        diveBodyRotation = MathHelper.WrapAngle(diveDirection.ToRotation() - leg.ToRotation()) * facingDirection * transition;
-        SetBone("body_2", diveBodyRotation);
-        SetBone("head", MathHelper.Clamp(targetHeadAngle - diveBodyRotation, -0.9f, 0.9f) * transition);
+        float target = MathHelper.WrapAngle(diveDirection.ToRotation() - leg.ToRotation()) * facingDirection;
+        float pitch = Extended.Spin + MathHelper.WrapAngle(target - Extended.Spin) * t;
+        pose = pose with { Spin = pitch, Head = Math.Clamp(targetHeadAngle - pitch, -0.9f, 0.9f) * t };
+        animator.RefreshWorldPose();
     }
 
     private void ApplyLandingPose(float progress)
     {
-        float recover = Ease(progress);
-        SetBone("body_2", MathHelper.Lerp(diveBodyRotation, 0f, recover));
-        SetBone("body_1", MathHelper.Lerp(0.32f, 0f, recover));
-        SetBone("head", MathHelper.Lerp(targetHeadAngle, 0f, recover));
-        SetBone("front_arm", MathHelper.Lerp(-0.28f, 0f, recover));
-        SetBone("back_arm", MathHelper.Lerp(0.72f, 0f, recover));
-        SetBone("front_leg_1", MathHelper.Lerp(0.74f, 0f, recover));
-        SetBone("front_leg_2", MathHelper.Lerp(-0.92f, 0f, recover));
-        SetBone("back_leg_1", MathHelper.Lerp(-0.28f, 0f, recover));
-        SetBone("back_leg_2", MathHelper.Lerp(0.36f, 0f, recover));
+        float t = 1f - Ease(progress);
+        float drop = (16f + 10f * Ease(progress * 5f)) * t;
+        pose = new(drop, 0f, 0.32f * t, -0.22f * t, -0.28f * t, 0.72f * t,
+            PlantFoot("front_foot", drop), PlantFoot("back_foot", drop));
+        animator.RefreshWorldPose();
     }
-
-    private void SetBone(string name, float radians)
-        => animator.SetBoneRotationOffset(name, radians);
 
     private static float Ease(float value)
     {
@@ -429,15 +459,8 @@ public sealed class MokouKafuuKaiseyKickSkill : CharacterRely.Content.SkillSyste
 
         if (animator != null && !animator.IsDisposed)
         {
-            SetBone("body_2", 0f);
-            SetBone("body_1", 0f);
-            SetBone("head", 0f);
-            SetBone("front_arm", 0f);
-            SetBone("back_arm", 0f);
-            SetBone("front_leg_1", 0f);
-            SetBone("front_leg_2", 0f);
-            SetBone("back_leg_1", 0f);
-            SetBone("back_leg_2", 0f);
+            animator.WorldPoseApplied -= ApplyKickPose;
+            animator.RefreshWorldPose();
         }
     }
 

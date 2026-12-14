@@ -35,9 +35,10 @@ internal sealed class KafuuCrescentMesh
             Vector2 point = positions[index] - screenPosition;
             Color color = new(1f, 1f, 1f, life * Math.Clamp(t * 6f, 0f, 1f));
             float u = distances[index] / 96f;
-            // 内缘靠近脚、外缘向外翻卷；半径不随尾迹年龄变化。
-            Vertices[written++] = new(new Vector3(point - normal * width * 0.90f, 0), color, new Vector2(u, 0));
-            Vertices[written++] = new(new Vector3(point + normal * width * 1.10f, 0), color, new Vector2(u, 1));
+            // 用到中心线的有符号距离做插值，着色器在每个像素还原宽度，防止收尖处出现锯齿。
+            float inner = -width * 0.90f, outer = width * 1.10f;
+            Vertices[written++] = new(new Vector3(point + normal * inner, 0), color, new Vector2(u, inner));
+            Vertices[written++] = new(new Vector3(point + normal * outer, 0), color, new Vector2(u, outer));
         }
         return written;
     }

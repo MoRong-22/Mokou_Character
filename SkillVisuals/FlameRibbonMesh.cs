@@ -23,21 +23,21 @@ internal sealed class FlameRibbonMesh
         float newest = distance[(start + count - 1) % capacity];
         float length = newest - oldest;
         if (length < 0.1f) return 0;
-        float taperLength = Math.Min(24f, length * 0.25f);
         int vertexCount = 0;
         for (int i = first; i < count; i++)
         {
             int index = (start + i) % capacity;
             float life = Math.Clamp(1f - (now - times[index]) / lifetime, 0f, 1f);
-            float tail = Smooth((distance[index] - oldest) / taperLength);
-            float head = Smooth((newest - distance[index]) / taperLength);
-            float width = halfWidth * MathF.Sqrt(life) * tail * head;
+            // 高速时相邻点相距三十多像素。保留等宽画布，把两端收尖交给像素着色器，
+            // 避免短轨迹退化成零面积或在最后一段扭曲。只扩展碎焰的绘制空间。
+            float width = halfWidth * 2f;
             Vector2 normal = normals[index];
             float normalLength = normal.LengthSquared();
             normal = normalLength > 0.0001f ? normal / MathF.Sqrt(normalLength) : Vector2.UnitY;
             Vector2 point = positions[index] - screenPosition;
-            float capFade = Smooth((distance[index] - oldest) / 8f) * Smooth((newest - distance[index]) / 8f);
-            Color color = new(1f, 1f, 1f, life * capFade);
+            // R/G: 到头尾的距离（像素，超过 255 截断）；A: 该点剩余寿命。
+            Color color = new(Math.Min(1f, (newest - distance[index]) / 255f),
+                Math.Min(1f, (distance[index] - oldest) / 255f), 1f, life);
             float u = distance[index] / 96f;
             Vertices[vertexCount++] = new VertexPositionColorTexture(new Vector3(point - normal * width, 0f), color, new Vector2(u, 0f));
             Vertices[vertexCount++] = new VertexPositionColorTexture(new Vector3(point + normal * width, 0f), color, new Vector2(u, 1f));
@@ -45,9 +45,4 @@ internal sealed class FlameRibbonMesh
         return vertexCount;
     }
 
-    private static float Smooth(float t)
-    {
-        t = Math.Clamp(t, 0f, 1f);
-        return t * t * (3f - 2f * t);
-    }
 }

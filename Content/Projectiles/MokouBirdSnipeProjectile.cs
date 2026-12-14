@@ -5,7 +5,7 @@ using Mokou_Character.Content.Dusts;
 using Mokou_Character.SkillVisuals;
 using Terraria;
 using Terraria.DataStructures;
-using Terraria.GameContent;
+using ReLogic.Content;
 using Terraria.ID;
 using Terraria.ModLoader;
 
@@ -16,17 +16,12 @@ public sealed class MokouBirdSnipeProjectile : ModProjectile
 {
     internal const int Lifetime = 60;
     internal const float Speed = 14f;
-    private const int TrailLength = 6;
-    private static Texture2D shadowMask, highlightMask;
+    private Asset<Effect> flame;
     private Color dark, light;
-    private int trailSamples;
-    public override string Texture => "Mokou_Character/Assets/Skills/MokouPhoenixWingProjectile";
+    public override string Texture => "Terraria/Images/MagicPixel";
 
     public override void SetStaticDefaults()
-    {
-        ProjectileID.Sets.TrailCacheLength[Type] = TrailLength;
-        ProjectileID.Sets.TrailingMode[Type] = 0;
-    }
+        => ProjectileID.Sets.DrawScreenCheckFluff[Type] = 80;
 
     public override void SetDefaults()
     {
@@ -99,7 +94,6 @@ public sealed class MokouBirdSnipeProjectile : ModProjectile
             Projectile.netUpdate = true;
         Projectile.rotation = Projectile.velocity.ToRotation();
         if (Main.dedServ) return;
-        trailSamples = System.Math.Min(TrailLength, trailSamples + 1);
         Lighting.AddLight(Projectile.Center, light.ToVector3() * 0.25f);
         if (Projectile.timeLeft % 3 == 0)
             MokouSkillFlameDust.Spawn(Projectile.Center - Projectile.velocity, -Projectile.velocity * 0.12f, dark, light, 0.5f);
@@ -119,54 +113,9 @@ public sealed class MokouBirdSnipeProjectile : ModProjectile
 
     public override bool PreDraw(ref Color lightColor)
     {
-        EnsureMasks(TextureAssets.Projectile[Type].Value);
         float fade = MathHelper.Clamp(Projectile.timeLeft / 7f, 0f, 1f);
-        for (int i = trailSamples - 1; i >= 0; i -= 2)
-            DrawBird(Projectile.oldPos[i] + Projectile.Size * 0.5f, fade * (1f - (i + 1f) / (TrailLength + 1f)) * 0.22f);
-        DrawBird(Projectile.Center, fade);
+        SkillFlameDrawing.Plume(ref flame, "Firebird", Projectile.Center, new Vector2(92f, 54f),
+            new Vector2(0.82f, 0.5f), Projectile.rotation, (Lifetime - Projectile.timeLeft) / 60f, dark, light, fade);
         return false;
-    }
-
-    private void DrawBird(Vector2 position, float opacity)
-    {
-        bool left = Projectile.velocity.X < 0f;
-        Vector2 origin = shadowMask.Size() * new Vector2(0.68f, left ? 0.47f : 0.53f);
-        SpriteEffects flip = left ? SpriteEffects.FlipVertically : SpriteEffects.None;
-        Main.spriteBatch.Draw(shadowMask, position - Main.screenPosition, null, dark * opacity,
-            Projectile.rotation, origin, 0.24f, flip, 0f);
-        Color glow = light * opacity;
-        glow.A = 0;
-        Main.spriteBatch.Draw(highlightMask, position - Main.screenPosition, null, glow,
-            Projectile.rotation, origin, 0.24f, flip, 0f);
-    }
-
-    private static void EnsureMasks(Texture2D source)
-    {
-        if (shadowMask != null) return;
-        var pixels = new Color[source.Width * source.Height];
-        var highlights = new Color[pixels.Length];
-        source.GetData(pixels);
-        for (int i = 0; i < pixels.Length; i++)
-        {
-            float alpha = pixels[i].A / 255f;
-            float gray = alpha > 0f ? MathHelper.Clamp(pixels[i].R / (255f * alpha), 0f, 1f) : 0f;
-            float bright = MathHelper.SmoothStep(0f, 1f, MathHelper.Clamp((gray - 0.18f) / 0.82f, 0f, 1f));
-            float shadow = alpha * (1f - bright) * MathHelper.Lerp(0.43f, 1f, gray);
-            float glow = alpha * bright;
-            pixels[i] = new Color(shadow, shadow, shadow, alpha);
-            highlights[i] = new Color(glow, glow, glow, alpha);
-        }
-        shadowMask = new Texture2D(source.GraphicsDevice, source.Width, source.Height);
-        shadowMask.SetData(pixels);
-        highlightMask = new Texture2D(source.GraphicsDevice, source.Width, source.Height);
-        highlightMask.SetData(highlights);
-    }
-
-    public override void Unload()
-    {
-        Texture2D oldShadow = shadowMask, oldHighlight = highlightMask;
-        shadowMask = highlightMask = null;
-        if (oldShadow != null || oldHighlight != null)
-            Main.QueueMainThreadAction(() => { oldShadow?.Dispose(); oldHighlight?.Dispose(); });
     }
 }

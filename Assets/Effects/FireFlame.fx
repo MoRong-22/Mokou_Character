@@ -90,3 +90,86 @@ float4 vertexColor : COLOR0) : COLOR0
         PixelShader = compile ps_3_0 FirePS();
     }
 }
+
+// 与火爪相同的四角插值噪声。每层沿着气流错开，全部在像素着色器生成。
+float Noise(float2 p)
+{
+    float2 cell = floor(p), f = frac(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float4 q = frac(dot(cell, float2(0.1031, 0.11369)) + float4(0, 0.1031, 0.11369, 0.21679));
+    q *= q + 33.33;
+    q = frac(q * (q + 3.17));
+    float2 x = lerp(q.xz, q.yw, f.x);
+    return 2.0 * lerp(x.x, x.y, f.y) - 1.0;
+}
+
+// 白热只留给焰芯，边缘保留本次释放锁定的灌注色。输出预乘 Alpha。
+float4 Fire(float heat, float glow)
+{
+    float3 rim = uDarkColor * lerp(0.38, 1.29, smoothstep(0.0, 0.36, heat));
+    float3 color = lerp(rim, uLightColor, smoothstep(0.27, 0.86, heat));
+    color = lerp(color, 1.0, smoothstep(0.86, 1.0, heat));
+    float alpha = saturate(heat * 2.65 + glow);
+    return float4(color * alpha + uDarkColor * glow, alpha);
+}
+
+// 鸟狙：喙尖、翼根和鸟身都以弹幕中心为轴，尾羽朝局部 -X 流动。
+float4 FirebirdPS(float2 uv : TEXCOORD0, float4 tint : COLOR0) : COLOR0
+{
+    float x = (0.82 - uv.x) * 3.4;
+    float y = uv.y * 2.0 - 1.0;
+    float beat = 0.5 + 0.5 * sin(uTime * 29.0 - x * 1.4);
+    float2 flow = float2(x * 2.6 - uTime * 9.0, y * 5.4);
+    float n = Noise(flow);
+    float detail = Noise(flow * 2.6 + float2(n, uTime * 1.2));
+    float w = 0.67 * n + 0.33 * detail;
+    float d = abs(y + w * (0.03 + saturate(x) * 0.078));
+    float wing = d / (0.58 + 0.38 * beat);
+    float edge = x - (0.79 * wing * wing - 0.045 + 0.095 * w);
+    float fingers = 0.5 + 0.5 * cos(wing * 23.0 - edge * 8.0 + n * 0.85);
+    float feather = 1.0 - smoothstep(0.58, 1.06, wing + edge * 0.35 + w * 0.08);
+    float fan = smoothstep(-0.12, 0.04, edge) * feather
+              * (1.0 - smoothstep(0.04, 0.61, edge - 0.25 * fingers + 0.13 * detail));
+    float head = length(float2((x + 0.17) * 0.69, y + 0.028));
+    float bill = smoothstep(-0.54, -0.18, x) * (1.0 - smoothstep(0.0, 0.085, abs(y))) * (1.0 - step(0.0, x));
+    // 连发的间隔是 56 像素，长尾在下一只火鸟的喙前化开。
+    float fall = 1.0 - smoothstep(0.0, 1.89, x);
+    float wake = smoothstep(-0.31, 0.12, x) * fall;
+    float shaft = 1.0 - smoothstep(0.015, 0.065 + fall * 0.18, d + w * 0.060);
+    float fork = 1.0 - smoothstep(0.008, 0.084, abs(d - 0.12 - 0.12 * fall + 0.10 * w));
+    float quill = max(shaft, fork * (0.52 + 0.42 * n)) * wake;
+    float heat = max(max(1.0 - smoothstep(0.022, 0.192, head), bill),
+        max(quill * 1.22, fan * (0.55 + 0.35 * fingers + 0.20 * w)));
+    float fade = smoothstep(0.0, 0.09, uv.x) * (1.0 - smoothstep(0.95, 1.0, uv.x)) * (1.0 - smoothstep(0.85, 1.0, abs(y)));
+    fade *= 1.0 - smoothstep(1.04, 1.68, x + w * 0.18);
+    return Fire(heat, 0.29 * (fan + quill)) * tint * fade;
+}
+
+// 符纸本体按场景光单独绘制。飞行时有一条贴着纸尾的细焰，贴敌转为向上窜起的火苗。
+float4 SealTrailPS(float2 uv : TEXCOORD0, float4 tint : COLOR0) : COLOR0
+{
+    float x = uv.x, y = uv.y * 2.0 - 1.0;
+    float2 p = float2(x * 3.5 + uTime * 7.0, y * 3.0);
+    float n = Noise(p), f = Noise(p * 2.4 + n);
+    float d = abs(y + n * 0.32 + f * 0.11);
+    float w = (0.07 + x * 0.62) * (1.0 - smoothstep(0.58, 0.99, x));
+    float fade = smoothstep(0.03, 0.53, x + n * 0.08) * smoothstep(0.0, 0.09, x)
+        * (1.0 - smoothstep(0.76, 0.97, x)) * (1.0 - smoothstep(0.75, 1.0, abs(y)));
+    float heat = smoothstep(-0.1, 0.47, w - d + n * 0.13 + f * 0.08);
+    return Fire(heat, heat * 0.18) * fade * tint;
+}
+
+float4 SealBurnPS(float2 uv : TEXCOORD0, float4 tint : COLOR0) : COLOR0
+{
+    float x = uv.x * 2.0 - 1.0, h = 1.0 - uv.y;
+    float2 p = float2(x * 3.1, h * 3.0 - uTime * 4.9);
+    float n = Noise(p), f = Noise(p * 2.57 + n * 0.7);
+    float d = abs(x + h * (0.41 * n + 0.13 * f));
+    float body = 0.68 - 0.52 * h - d + n * 0.21 + f * 0.15;
+    float heat = smoothstep(-0.07, 0.55, body) * (1.0 - smoothstep(0.35, 0.92, h - n * 0.24));
+    float fade = smoothstep(0.05, 0.32, h) * (1.0 - smoothstep(0.82, 1.0, max(h, abs(x))));
+    return Fire(heat, 0.29 * heat) * fade * tint;
+}
+technique Firebird { pass Bird { PixelShader = compile ps_3_0 FirebirdPS(); } }
+technique SealTrail { pass Trail { PixelShader = compile ps_3_0 SealTrailPS(); } }
+technique SealBurn { pass Burn { PixelShader = compile ps_3_0 SealBurnPS(); } }
