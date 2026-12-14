@@ -3,6 +3,8 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Mokou_Character.Character;
 using Mokou_Character.SkillVisuals;
+using Mokou_Character.Content.Dusts;
+using ReLogic.Content;
 using Terraria;
 using Terraria.DataStructures;
 using Terraria.ID;
@@ -15,6 +17,7 @@ public sealed class MokouIgniteTalismanProjectile : ModProjectile
 {
     private const int Flying = 0, Grounded = 1, Attached = 2, Consumed = 3;
     private int State { get => (int)Projectile.ai[0]; set => Projectile.ai[0] = value; }
+    private Asset<Effect> flame;
     private int groundedTicks;
     private Vector2 previousCenter, attachOffset;
     public override string Texture => "Mokou_Character/Assets/Skills/IgniteTalisman";
@@ -148,7 +151,17 @@ public sealed class MokouIgniteTalismanProjectile : ModProjectile
     {
         Texture2D card = Terraria.GameContent.TextureAssets.Projectile[Type].Value;
         float fade = MathHelper.Clamp(Projectile.timeLeft / 24f, 0f, 1f);
-        // 只使用场景光照绘制符纸，飞行、落地和贴敌时都没有自发光或光晕。
+        // 飞行的短焰沿纸尾飘动，贴敌时向上烧。符纸始终用场景光，落地后只画拾取物。
+        if (State is Flying or Attached)
+        {
+            MokouSkillFlameDust.GetColors(Projectile.owner, out Color dark, out Color light);
+            bool attached = State == Attached;
+            float age = attached ? MokouIgniteSkill.BurnTicks - Projectile.timeLeft : Projectile.ai[2];
+            SkillFlameDrawing.Plume(ref flame, attached ? "SealBurn" : "SealTrail", Projectile.Center,
+                attached ? new Vector2(44f, 62f) : new Vector2(68f, 26f),
+                attached ? new Vector2(0.5f, 0.71f) : new Vector2(0.82f, 0.5f),
+                attached ? 0f : Projectile.rotation - MathHelper.PiOver2, age / 60f, dark, light, fade);
+        }
         Main.spriteBatch.Draw(card, Projectile.Center - Main.screenPosition, null,
             lightColor * fade, Projectile.rotation, card.Size() * 0.5f, 1f, SpriteEffects.None, 0f);
         return false;

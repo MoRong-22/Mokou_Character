@@ -5,59 +5,51 @@ float uArriving;
 float3 uDarkColor = float3(0.65, 0.06, 0.01);
 float3 uLightColor = float3(1.0, 0.72, 0.20);
 
-float Hash(float2 p)
-{
-    float3 q = frac(float3(p.x, p.y, p.x) * float3(0.1031, 0.1030, 0.0973));
-    q += dot(q, q.yzx + 33.33);
-    return frac((q.x + q.y) * q.z);
-}
+// 与火爪相同的四角插值噪声。每层沿着气流错开，全部在像素着色器生成。
 float Noise(float2 p)
 {
-    float2 c = floor(p), f = frac(p);
+    float2 cell = floor(p), f = frac(p);
     f = f * f * (3.0 - 2.0 * f);
-    return lerp(lerp(Hash(c), Hash(c + float2(1, 0)), f.x),
-                lerp(Hash(c + float2(0, 1)), Hash(c + 1.0), f.x), f.y);
+    float4 q = frac(dot(cell, float2(0.1031, 0.11369)) + float4(0, 0.1031, 0.11369, 0.21679));
+    q *= q + 33.33;
+    q = frac(q * (q + 3.17));
+    float2 x = lerp(q.xz, q.yw, f.x);
+    return 2.0 * lerp(x.x, x.y, f.y) - 1.0;
 }
-float Fbm(float2 p)
+
+// 白热只留给焰芯，边缘保留本次释放锁定的灌注色。输出预乘 Alpha。
+float4 Fire(float heat, float glow)
 {
-    return Noise(p) * 0.57 + Noise(p * 2.03 + 2.7) * 0.29 + Noise(p * 4.11 + 8.1) * 0.14;
+    float3 rim = uDarkColor * lerp(0.38, 1.29, smoothstep(0.0, 0.36, heat));
+    float3 color = lerp(rim, uLightColor, smoothstep(0.27, 0.86, heat));
+    color = lerp(color, 1.0, smoothstep(0.86, 1.0, heat));
+    float alpha = saturate(heat * 2.65 + glow);
+    return float4(color * alpha + uDarkColor * glow, alpha);
 }
+
 float4 BurnPS(float4 tint : COLOR0, float2 uv : TEXCOORD0) : COLOR0
 {
-    float progress = saturate(uProgress);
-    float x = (uv.x - 0.5) * 2.0;
-    float h = 1.0 - uv.y;
-    // 火纹往上输送，尾端产生细碎火舌；不用改变整个矩形的大小。
-    float2 flow = float2(x * 3.6, h * 4.8 - uTime * 4.8);
-    float warp = Fbm(flow * 0.72 + 2.3);
-    float n = Fbm(flow + float2(warp * 1.2, warp * 0.35));
-    float width = 0.56 * (1.0 - h * 0.72);
-    float bend = (warp - 0.5) * (0.10 + h * 0.42);
-    float edge = width - abs(x + bend) + (n - 0.45) * (0.22 + h * 0.32);
-    float body = smoothstep(-0.035, 0.065, edge);
-    float tongues = 1.0 - smoothstep(0.50 + n * 0.30, 0.70 + n * 0.27, h);
-    float base = smoothstep(0.025, 0.12, h);
-    float rise = smoothstep(0.0, 0.16, progress);
-    // 出场为包裹的火焰向上散开；入场先从脚底蔓延到全身。
-    float ignition = lerp(smoothstep(h - 0.10, h + 0.10, progress * 2.6), 1.0, uArriving);
-    float dissolve = smoothstep(0.48, 1.0, progress);
-    float remain = smoothstep(dissolve - 0.10, dissolve + 0.12, n * 0.65 + h * 0.35);
-    float alpha = body * tongues * base * ignition * rise * remain;
-    float heat = saturate(0.38 + (1.0 - abs(x) / max(width, 0.04)) * 0.40 + n * 0.20 - h * 0.15);
-    float3 color = lerp(uDarkColor, uLightColor, smoothstep(0.18, 0.72, heat));
-    color = lerp(color, lerp(uLightColor, float3(1, 1, 1), 0.65), smoothstep(0.78, 1.0, heat));
-
-    // 重现时的一圈短促火光，与火体共用深浅颜色，随后散成碎焰。
-    float2 ringP = float2(x, (h - 0.38) * 1.28);
-    float r = length(ringP);
-    float radius = 0.14 + progress * 0.68;
-    float ring = (1.0 - smoothstep(0.025, 0.075, abs(r - radius + (n - 0.5) * 0.09)))
-        * uArriving * rise * (1.0 - smoothstep(0.30, 0.72, progress)) * 0.65;
-    float total = saturate(alpha + ring);
-    float3 rgb = color * alpha + uLightColor * ring;
-    float border = smoothstep(0.0, 0.06, uv.x) * (1.0 - smoothstep(0.94, 1.0, uv.x))
-        * smoothstep(0.0, 0.045, uv.y) * (1.0 - smoothstep(0.96, 1.0, uv.y));
-    float end = 1.0 - smoothstep(0.88, 1.0, progress);
-    return float4(rgb, total) * (border * end) * tint;
+    float t = saturate(uProgress), h = 1.0 - uv.y, x = uv.x * 2.0 - 1.0;
+    float release = smoothstep(0.47, 0.98, t);
+    float open = smoothstep(0.0, 0.72, t) * uArriving;
+    float2 p = float2(x * 4.7 + sin(h * 8.0 - uTime * 6.0) * 0.64, h * 5.6 - uTime * 7.3);
+    float curl = Noise(p), fray = Noise(p * 2.7 + curl * 0.9);
+    float ash = Noise(p * 5.35 + fray * 0.76);
+    float n = 0.55 * curl + 0.31 * fray + 0.14 * ash;
+    float d = abs(x + n * (0.16 + 0.42 * h));
+    float rise = lerp(smoothstep(h - 0.16, h + 0.13, t * 2.85), 1.0, uArriving);
+    float edge = d - (0.59 - 0.42 * h + n * 0.31);
+    float split = smoothstep(open * 0.82 - 0.18, open * 0.82 + 0.10, d + n * 0.24 - h * 0.28);
+    float body = smoothstep(-0.16, 0.46, -edge + 0.33 * n - 0.18 * h);
+    float vein = 1.0 - smoothstep(0.01, 0.11, abs(edge + 0.04 - fray * 0.1));
+    float crown = 1.0 - smoothstep(0.54, 0.96, h + 0.14 * d - n * 0.26);
+    float burn = max(body * (1.1 + n * 0.3), vein * (0.59 + fray * 0.39));
+    float sweep = d - (0.19 + h * 0.55 + open * 0.28);
+    float sparks = (1.0 - smoothstep(0.01, 0.12, abs(sweep))) * smoothstep(-0.06, 0.62, n + 0.11);
+    float heat = max(burn * lerp(1.0, split, uArriving), sparks * 0.95) * crown;
+    float fade = rise * smoothstep(0.0, 0.11, t) * smoothstep(0.02, 0.115, h);
+    fade *= smoothstep(release - 0.15, release + 0.17, 0.42 + h * 0.37 + n * 0.46);
+    fade *= 1.0 - smoothstep(0.82, 1.0, max(max(h,abs(x)),t));
+    return Fire(heat, 0.29 * heat) * fade * tint;
 }
 technique Resurrection { pass Fire { PixelShader = compile ps_3_0 BurnPS(); } }

@@ -13,7 +13,6 @@ namespace Mokou_Character.Character;
 public partial class Mokou
 {
     private Asset<Effect> nirvanaVortexEffect;
-    private Asset<Texture2D> nirvanaVortexNoise;
     private Asset<Texture2D> nirvanaGatherSpark;
     private MokouPhoenixVortexProjectile trackedOverdrive;
     private int trackedOverdriveIdentity;
@@ -35,15 +34,16 @@ public partial class Mokou
     {
         nirvanaVortexEffect ??= ModContent.Request<Effect>(
             "Mokou_Character/Assets/Effects/NirvanaVortex", AssetRequestMode.ImmediateLoad);
-        nirvanaVortexNoise ??= ModContent.Request<Texture2D>(
-            "Mokou_Character/Assets/Effects/NirvanaVortexNoise", AssetRequestMode.ImmediateLoad);
         nirvanaGatherSpark ??= ModContent.Request<Texture2D>(
             "Mokou_Character/Assets/Effects/NirvanaGatherSpark", AssetRequestMode.ImmediateLoad);
         var overdrive = ActiveOverdrive;
+        // 资产由所有玩家共享；每个前后半面都明确选择主动风柱或被动重生。
+        Effect effect = nirvanaVortexEffect.Value;
+        effect.CurrentTechnique = effect.Techniques[IsNirvana ? "NirvanaVortex" : "PhoenixVortex"];
         var frame = overdrive?.Frame ?? NirvanaVortexShape.Evaluate(PhoenixEffectElapsed, PhoenixEffectDuration);
         Vector2 feet = Player.Bottom - Main.screenPosition;
         Matrix view = Main.GameViewMatrix.TransformationMatrix;
-        NirvanaVortexDrawing.DrawSide(Main.spriteBatch, nirvanaVortexEffect.Value, nirvanaVortexNoise.Value,
+        NirvanaVortexDrawing.DrawSide(Main.spriteBatch, effect,
             nirvanaGatherSpark.Value, TextureAssets.MagicPixel.Value, feet, view, frame,
             overdrive?.Dark ?? fire_darkColor, overdrive?.Light ?? fire_lightColor,
             front, overdrive == null ? 1f : MokouPhoenixVortexProjectile.OverdriveScale, gather: overdrive == null);
