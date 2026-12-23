@@ -110,7 +110,9 @@ public sealed class MokouResurrectionSkill : CharacterRely.Content.SkillSystem.S
         Player.fallStart = (int)(Player.position.Y / 16f);
     }
 
-    internal float BodyOpacity => ResurrectionRules.BodyOpacity(arrived ? ElapsedTicks - arrivalTick : ElapsedTicks, arrived);
+    internal bool Arrived => arrived;
+    internal int VisualTick => arrived ? ElapsedTicks - arrivalTick : ElapsedTicks;
+    internal float BodyOpacity => ResurrectionRules.BodyOpacity(VisualTick, arrived);
 
     protected override void OnEnd(bool interrupted)
     {

@@ -206,4 +206,32 @@ public sealed partial class MokouClawSkill : CharacterRely.Content.SkillSystem.S
         animator = null;
         ((Mokou)Owner).CompleteSkillLifeUse(this);
     }
+
+    internal bool HasVisualPose => IsActive && ownsPose && !awaitingOrbit;
+    internal int VisualTick => orbitCast ? ElapsedTicks - orbitStartTick : ElapsedTicks;
+    internal int VisualFacing => facing;
+    internal float VisualAngle => aimAngle;
+    internal bool VisualEmpowered => empoweredCast;
+    internal bool VisualOrbit => orbitCast;
+
+    internal void ApplyRemotePose(int tick, int direction, float angle, bool empowered, bool orbit)
+    {
+        animator = Owner.Animator;
+        facing = direction;
+        aimAngle = angle;
+        empoweredCast = empowered;
+        orbitCast = orbit;
+        int duration = orbit ? OrbitSwingTicks : SwingTicks;
+        int count = orbit ? OrbitStrikes : empowered ? 1 : StrikeCount;
+        int frame = Math.Clamp(tick - 1, 0, duration * count - 1);
+        swingIndex = frame / duration;
+        ApplyPose(swingIndex, frame % duration);
+    }
+
+    internal void ClearRemotePose()
+    {
+        ReleasePose();
+        empoweredCast = orbitCast = false;
+        animator = null;
+    }
 }

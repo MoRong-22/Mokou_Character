@@ -165,6 +165,7 @@ UI: {
 	Cooling: 冷却中
 	Ready: 就绪
 	LifeCost: "{0} 生命"
+	Rage: 怒意 {0}
 	CombustionProgress: 人体自燃 {0}%
 }
 

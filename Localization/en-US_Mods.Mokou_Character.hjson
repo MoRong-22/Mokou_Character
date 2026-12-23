@@ -165,6 +165,7 @@ UI: {
 	Cooling: Cooldown
 	Ready: Ready
 	LifeCost: "{0} HP"
+	Rage: Rage {0}
 	CombustionProgress: Combustion {0}%
 }
 

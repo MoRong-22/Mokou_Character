@@ -76,10 +76,15 @@ public partial class Mokou : CharacterLib
 
     private MokouBirdSnipeSkill BirdSnipeSkill => GetSkill(MokouBirdSnipeSkill.SkillId) as MokouBirdSnipeSkill;
 
-    private bool IsHandSkillActive => ClawSkill.IsPerformingAction;
-    private bool IsSkillPoseActive => IsHandSkillActive || KafuuKaiseyKickSkill.IsPerformingAction
+    // 这些技能直接写手臂角度，基础移动轨道只接管腿部。
+    private bool IsHandSkillActive => ClawSkill.IsPerformingAction || BirdSnipeSkill.IsPerformingAction
+        || ReflectionSkill.IsPerformingAction || IsRemoteVisualAction(VisualAction.Claw)
+        || IsRemoteVisualAction(VisualAction.Bird) || IsRemoteVisualAction(VisualAction.Reflection);
+    private bool IsSkillPoseActive => ClawSkill.IsPerformingAction || KafuuKaiseyKickSkill.IsPerformingAction
         || IsPhoenixChanting || SacrificeStrikeSkill.IsDashing || IsResurrecting || IsIgniteDetonating
         || IgniteSkill.IsThrowing || ReflectionSkill?.IsPerformingAction == true || BirdSnipeSkill?.IsPerformingAction == true;
+
+    private bool HasSkillPose => IsSkillPoseActive || HasRemoteVisualAction;
     
     protected override CharacterRely.Content.SkillSystem.PassiveSkill[]
         CreatePassiveSkills()
@@ -117,7 +122,7 @@ public partial class Mokou : CharacterLib
             {
                 BindItemArms(Animator, actions);
                 // 主动技能期间由技能代码控制骨骼姿势，避免原版手臂姿势覆盖。
-                actions.PoseFilter = _ => !IsSkillPoseActive;
+                actions.PoseFilter = _ => !HasSkillPose;
             });
         }
     }
@@ -152,8 +157,9 @@ public partial class Mokou : CharacterLib
     protected override void UpdateAnimation()
     {
         if (Main.dedServ || Player.dead) return;
+        UpdateMultiplayerVisualState();
 
-        Animator.FlipX = Player.direction < 0;
+        Animator.FlipX = DrawDirection < 0;
         UpdateLocomotion();
         _ = VanillaActions;
         UpdatePhoenixWings();
@@ -161,6 +167,7 @@ public partial class Mokou : CharacterLib
         IgniteSkill.UpdateThrowPose();
         ReflectionSkill?.UpdatePose();
         BirdSnipeSkill?.UpdatePose();
+        ApplyMultiplayerVisualState();
     }
 
     #region 人体自燃
@@ -184,22 +191,23 @@ public partial class Mokou : CharacterLib
     private Vector2 nirvanaPosition;
     internal bool IsNirvana => IsSelected && nirvanaTimeLeft > 0;
 
-    /// <summary>是否启用重生与吟唱周围的热浪；关闭后停止请求场景 RT。</summary>
     public bool NirvanaHeatWaveEnabled { get; set; } = true;
 
-    internal bool IsNirvanaHeatWaveActive => NirvanaHeatWaveEnabled && (IsNirvana || IsPhoenixChanting) &&
-        IsDrawEnabled && Player.active && !Player.dead;
+    // 远端吟唱只参与绘制。实际技能的 HoldPosition 只能读取本机起手位置。
+    private bool DrawNirvana => IsNirvana || IsRemoteVisualAction(VisualAction.Nirvana);
+    private bool DrawChant => IsPhoenixChanting || IsRemoteVisualAction(VisualAction.Chant);
+    internal bool IsNirvanaHeatWaveActive => NirvanaHeatWaveEnabled && (DrawNirvana || DrawChant)
+        && IsDrawEnabled && Player.active && !Player.dead;
 
-    /// <summary>热浪与旋风使用同一计时，兼容 6 秒重生和 3 秒吟唱。</summary>
-    internal float PhoenixEffectDuration => IsNirvana ? NirvanaDuration / 60f
-        : MokouPhoenixPossessionSkill.ChantTicks / 60f;
-
-    private float PhoenixEffectElapsed => IsNirvana ? (NirvanaDuration - nirvanaTimeLeft) / 60f
-        : PhoenixPossessionSkill.ElapsedTicks / 60f;
+    internal float PhoenixEffectDuration => (DrawNirvana ? NirvanaDuration : MokouPhoenixPossessionSkill.ChantTicks) / 60f;
+    private float PhoenixEffectElapsed => (IsNirvana ? NirvanaDuration - nirvanaTimeLeft
+        : HasRemoteVisualAction ? RemoteVisualTick : PhoenixPossessionSkill.ElapsedTicks) / 60f;
     #endregion
-    
-    public Color fire_lightColor => lockedSkillLightColor ?? GetUnlatchedLightColor(Jintai_Shizen_Hakka_Active);
-    public Color fire_darkColor => lockedSkillDarkColor ?? GetUnlatchedDarkColor(Jintai_Shizen_Hakka_Active);
+
+    public Color fire_lightColor => HasRemoteVisualAction ? remoteVisual.Light
+        : lockedSkillLightColor ?? GetUnlatchedLightColor(Jintai_Shizen_Hakka_Active);
+    public Color fire_darkColor => HasRemoteVisualAction ? remoteVisual.Dark
+        : lockedSkillDarkColor ?? GetUnlatchedDarkColor(Jintai_Shizen_Hakka_Active);
     /// <summary>按本次技能的强化结果取色，不读取其他正在脱手生效的技能颜色。</summary>
     private Color GetUnlatchedLightColor(bool empowered)
     {
@@ -222,7 +230,7 @@ public partial class Mokou : CharacterLib
     public override void DrawCharacter(GraphicsDevice graphicsDevice)
     {
         if (DrawResurrectionBody(graphicsDevice)) return;
-        if ((!IsNirvana && !IsPhoenixChanting && ActiveOverdrive == null) || Main.dedServ || Player.dead)
+        if ((!DrawNirvana && !DrawChant && ActiveOverdrive == null) || Main.dedServ || Player.dead)
         {
             base.DrawCharacter(graphicsDevice);
             return;
@@ -263,7 +271,7 @@ public partial class Mokou : CharacterLib
             return false;
 
         var actions = VanillaActions;
-        Animator.FlipX = Player.direction < 0;
+        Animator.FlipX = DrawDirection < 0;
         Animator.RefreshWorldPose();
         if (!actions.TryGetHandPosition(true, out Vector2 hand)) return false;
         
@@ -302,6 +310,7 @@ public partial class Mokou : CharacterLib
         if (!IsSelected || Player.dead)
         {
             nirvanaTimeLeft = 0;
+            ResetVisualState();
             return;
         }
         #region 涅槃所需

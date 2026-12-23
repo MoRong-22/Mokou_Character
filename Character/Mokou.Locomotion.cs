@@ -16,7 +16,9 @@ public partial class Mokou
     /// <summary>本角色基础动作参数，可调整呼吸、迈步、倾斜、过渡和拍翼速度。</summary>
     public MokouLocomotionSettings LocomotionSettings => locomotionSettings ??= new();
 
-    private bool SuspendLocomotion => IsNirvana || IsPhoenixChanting || IsResurrecting || IsIgniteDetonating
+    private bool SuspendLocomotion => DrawNirvana || DrawChant || IsResurrecting || IsIgniteDetonating
+        || IsRemoteVisualAction(VisualAction.Resurrection) || IsRemoteVisualAction(VisualAction.Kick)
+        || (IsRemoteVisualAction(VisualAction.Sacrifice) && remoteVisual.Detail == 0)
         || KafuuKaiseyKickSkill.IsPerformingAction || SacrificeStrikeSkill.IsDashing
         || Player.mount.Active || Player.pulley || Player.grapCount > 0 || Player.CCed;
 
@@ -51,7 +53,7 @@ public partial class Mokou
         else if (grounded || SuspendLocomotion) flightPoseHold = 0;
         else if (flightPoseHold > 0) flightPoseHold--;
         var input = new LocomotionInput(new Vector2(Player.velocity.X, Player.velocity.Y * Player.gravDir),
-            grounded, flightPoseHold > 0, SuspendLocomotion, IsHandSkillActive) { SkillPoseActive = IsSkillPoseActive };
+            grounded, flightPoseHold > 0, SuspendLocomotion, IsHandSkillActive) { SkillPoseActive = HasSkillPose };
         locomotion.Tick(input, 1f / 60f);
         MovementMachine.ChangeState(locomotion.State switch
         {
@@ -68,7 +70,7 @@ public partial class Mokou
         bool suspended = SuspendLocomotion || startingSkillLifeUse;
         locomotion?.Apply(suspended, IsHandSkillActive);
         // 行走和飞行用同一个插兜条件；武器可以单独接管前手或后手。
-        bool pockets = locomotion?.CanPocketHands(suspended || IsSkillPoseActive) == true;
+        bool pockets = locomotion?.CanPocketHands(suspended || HasSkillPose) == true;
         VanillaItemActionFrame frame = VanillaItemActionFrame.Capture(Player);
         locomotionAnimator.SetSlotVisible("hand-near", !pockets || frame.FrontArm.Active);
         locomotionAnimator.SetSlotVisible("hand-far", !pockets || frame.BackArm.Active);

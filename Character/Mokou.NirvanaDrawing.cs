@@ -24,7 +24,7 @@ public partial class Mokou
     }
 
     internal MokouPhoenixVortexProjectile ActiveOverdrive
-        => IsSelected && !IsNirvana && !Player.dead && trackedOverdrive is { IsOverdrive: true } effect
+        => IsSelected && !DrawNirvana && !Player.dead && trackedOverdrive is { IsOverdrive: true } effect
            && effect.Projectile.active && effect.Projectile.owner == Player.whoAmI
            && effect.Projectile.identity == trackedOverdriveIdentity
            && ReferenceEquals(effect.Projectile.ModProjectile, effect) ? effect : null;
@@ -39,7 +39,7 @@ public partial class Mokou
         var overdrive = ActiveOverdrive;
         // 资产由所有玩家共享；每个前后半面都明确选择主动风柱或被动重生。
         Effect effect = nirvanaVortexEffect.Value;
-        effect.CurrentTechnique = effect.Techniques[IsNirvana ? "NirvanaVortex" : "PhoenixVortex"];
+        effect.CurrentTechnique = effect.Techniques[DrawNirvana ? "NirvanaVortex" : "PhoenixVortex"];
         var frame = overdrive?.Frame ?? NirvanaVortexShape.Evaluate(PhoenixEffectElapsed, PhoenixEffectDuration);
         Vector2 feet = Player.Bottom - Main.screenPosition;
         Matrix view = Main.GameViewMatrix.TransformationMatrix;

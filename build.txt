@@ -1,5 +1,5 @@
 displayName = Mokou Character
 author = mokou
-version = 0.1
+version = 0.12
 
 modReferences = CharacterRely

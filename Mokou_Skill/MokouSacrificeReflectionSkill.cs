@@ -67,12 +67,18 @@ public sealed class MokouSacrificeReflectionSkill : CharacterRely.Content.SkillS
             End();
             return;
         }
-        if (IsGuarding && ElapsedTicks % (IsOverdriveReady ? 2 : 3) == 1)
+        if (IsGuarding) GuardFlame(ElapsedTicks, IsOverdriveReady, Player.direction);
+    }
+
+    private void GuardFlame(int tick, bool overdrive, int facing)
+    {
+        if (tick % (overdrive ? 2 : 3) == 1)
         {
-            Vector2 guard = Player.Center + new Vector2(Player.direction * 11f, -4f);
-            Vector2 offset = Main.rand.NextVector2CircularEdge(IsOverdriveReady ? 28f : 22f, 19f);
+            var character = (Mokou)Owner;
+            Vector2 guard = Player.Center + new Vector2(facing * 11f, -4f);
+            Vector2 offset = Main.rand.NextVector2CircularEdge(overdrive ? 28f : 22f, 19f);
             MokouSkillFlameDust.Spawn(guard + offset, -offset * 0.27f,
-                character.fire_darkColor, character.fire_lightColor, IsOverdriveReady ? 1f : 0.65f);
+                character.fire_darkColor, character.fire_lightColor, overdrive ? 1f : 0.65f);
         }
     }
 
@@ -146,18 +152,29 @@ public sealed class MokouSacrificeReflectionSkill : CharacterRely.Content.SkillS
 
     internal void UpdatePose()
     {
-        if (!IsActive) return;
+        if (IsActive) ApplyPose(ElapsedTicks, counterTick, overdriveCast);
+    }
+
+    internal int CounterFrame => counterTick;
+    internal void ApplyRemotePose(int tick, int counterFrame, bool overdrive, int facing)
+    {
+        if (counterFrame < 0 && tick < GuardTicks) GuardFlame(tick, overdrive, facing);
+        ApplyPose(tick, counterFrame, overdrive);
+    }
+
+    private void ApplyPose(int tick, int counterFrame, bool overdrive)
+    {
         SpinePlayer animator = Owner.Animator;
         if (animator is not { IsDisposed: false }) return;
         posedAnimator = animator;
-        float raise = MokouSkillMotion.Smooth((ElapsedTicks + 1) / 4f);
-        float strikeAge = counterTick < 0 ? 0f : ElapsedTicks - counterTick + 1f;
+        float raise = MokouSkillMotion.Smooth((tick + 1) / 4f);
+        float strikeAge = counterFrame < 0 ? 0f : tick - counterFrame + 1f;
         float press = MokouSkillMotion.Smooth(strikeAge / 2f);
-        float settle = counterTick < 0 ? 1f : 1f - MokouSkillMotion.Smooth((strikeAge - 3f) / 5f);
+        float settle = counterFrame < 0 ? 1f : 1f - MokouSkillMotion.Smooth((strikeAge - 3f) / 5f);
         float body = MathHelper.Lerp(-0.17f, 0.18f, press);
         float arm = MathHelper.Lerp(-0.95f, -1.42f, press);
         float hand = MathHelper.Lerp(-0.80f, 0.12f, press);
-        if (overdriveCast && counterTick >= 0)
+        if (overdrive && counterFrame >= 0)
         {
             // 先后仰承压三帧，再沉肩顶出；前臂与火浪同时展开。
             press = MokouSkillMotion.Smooth((strikeAge - 3f) / 4f);
@@ -170,10 +187,10 @@ public sealed class MokouSacrificeReflectionSkill : CharacterRely.Content.SkillS
         animator.SetBoneRotationOffset("body_1", body * weight);
         animator.SetBoneRotationOffset("front_arm", arm * weight);
         animator.SetBoneRotationOffset("front_hand", hand * weight);
-        animator.SetBoneRotationOffset("back_arm", (overdriveCast ? 0.55f : 0.38f) * weight);
+        animator.SetBoneRotationOffset("back_arm", (overdrive ? 0.55f : 0.38f) * weight);
     }
 
-    protected override void OnEnd(bool interrupted)
+    internal void ClearPose()
     {
         if (posedAnimator is { IsDisposed: false } animator)
         {
@@ -183,6 +200,11 @@ public sealed class MokouSacrificeReflectionSkill : CharacterRely.Content.SkillS
             animator.SetBoneRotationOffset("back_arm", 0f);
         }
         posedAnimator = null;
+    }
+
+    protected override void OnEnd(bool interrupted)
+    {
+        ClearPose();
         counterTick = -1;
         overdriveCast = awaitingArm = requestedOverdrive = false;
     }

@@ -265,7 +265,7 @@ public sealed class MokouKafuuKaiseyKickSkill : CharacterRely.Content.SkillSyste
         if (Math.Abs(offset.X) > 1f) facingDirection = offset.X < 0f ? -1 : 1;
         Player.ChangeDir(facingDirection);
         animator.FlipX = facingDirection < 0;
-        targetHeadAngle = MathHelper.Clamp(MathF.Atan2(diveDirection.Y, Math.Max(0.01f, Math.Abs(diveDirection.X))), -0.9f, 0.9f);
+        targetHeadAngle = DiveHeadAngle(diveDirection);
     }
 
     /// <summary>检查实际地面支撑；空中悬停、跳跃最高点的零速度不算落地。</summary>
@@ -475,5 +475,56 @@ public sealed class MokouKafuuKaiseyKickSkill : CharacterRely.Content.SkillSyste
         ReleaseAction();
         animator = null;
         ((Mokou)Owner).CompleteSkillLifeUse(this);
+    }
+
+    private static float DiveHeadAngle(Vector2 direction)
+        => MathHelper.Clamp(MathF.Atan2(direction.Y, Math.Max(0.01f, Math.Abs(direction.X))), -0.9f, 0.9f);
+
+    private enum KickPhase : byte { Ground, Spin, Hover, Dive, AirDive, Landing }
+    internal byte VisualPhase => (byte)(isLanding ? KickPhase.Landing
+        : diveTicks > 0 ? (startedAirborne ? KickPhase.AirDive : KickPhase.Dive)
+        : ElapsedTicks > ChargeTicks + RiseTicks + SpinTicks ? KickPhase.Hover
+        : ElapsedTicks > ChargeTicks + RiseTicks ? KickPhase.Spin : KickPhase.Ground);
+    internal int VisualTick => isLanding ? landingTicks : diveTicks > 0 ? diveTicks : ElapsedTicks;
+    internal int VisualFacing => facingDirection;
+    internal float VisualAngle => diveDirection.ToRotation();
+
+    internal void ApplyRemotePose(int tick, int direction, float angle, byte phase)
+    {
+        if (!ReferenceEquals(animator, Owner.Animator))
+        {
+            ClearRemotePose();
+            animator = Owner.Animator;
+            animator.WorldPoseApplied += ApplyKickPose;
+        }
+        facingDirection = direction;
+        switch ((KickPhase)phase)
+        {
+            case KickPhase.Ground:
+                if (tick <= ChargeTicks) ApplyChargePose(tick / (float)ChargeTicks);
+                else ApplyRisePose(Ease((tick - ChargeTicks - 1) / (float)(RiseTicks - 1)));
+                break;
+            case KickPhase.Spin:
+                ApplySpinPose(Math.Clamp((tick - ChargeTicks - RiseTicks - 1) / (float)(SpinTicks - 1), 0f, 1f));
+                break;
+            case KickPhase.Hover:
+                ApplySpinPose(1f);
+                break;
+            case KickPhase.Dive:
+            case KickPhase.AirDive:
+                diveDirection = angle.ToRotationVector2();
+                targetHeadAngle = DiveHeadAngle(diveDirection);
+                ApplyDivePose((KickPhase)phase == KickPhase.AirDive ? 1f : Math.Min(tick / 36f, 1f));
+                break;
+            case KickPhase.Landing:
+                ApplyLandingPose(tick / (float)LandingTicks);
+                break;
+        }
+    }
+
+    internal void ClearRemotePose()
+    {
+        if (animator is { IsDisposed: false }) animator.WorldPoseApplied -= ApplyKickPose;
+        animator = null;
     }
 }

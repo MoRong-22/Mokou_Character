@@ -57,7 +57,7 @@ public partial class Mokou
     /// <summary>常态隐藏两片翅膀；形态结束时立即恢复隐藏。</summary>
     private void UpdatePhoenixWings()
     {
-        bool visible = IsPhoenixForm;
+        bool visible = IsPhoenixForm || RemoteWings;
         SetPhoenixWing("phoenix-wing-far", visible);
         SetPhoenixWing("phoenix-wing-near", visible);
     }
@@ -74,6 +74,7 @@ public partial class Mokou
     public override void UpdateDead()
     {
         base.UpdateDead();
+        ResetVisualState();
         ClearSelfExplosion();
         nirvanaTimeLeft = 0;
         ResetPassiveRecovery();

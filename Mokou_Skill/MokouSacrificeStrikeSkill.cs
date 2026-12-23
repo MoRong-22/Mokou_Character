@@ -6,6 +6,7 @@ using Mokou_Character.Character;
 using Mokou_Character.Animation;
 using Mokou_Character.SkillVisuals;
 using Terraria;
+using Terraria.ID;
 using Terraria.ModLoader;
 
 namespace Mokou_Character.Skill;
@@ -128,6 +129,7 @@ public sealed class MokouSacrificeStrikeSkill : CharacterRely.Content.SkillSyste
         stepPrepared = hitWall = false;
         Launch();
         Player.ChangeDir(facing);
+        SyncDashMovement();
         poseLayer.Travel(0, dashDirection);
         animator.FlipX = facing < 0;
     }
@@ -163,6 +165,14 @@ public sealed class MokouSacrificeStrikeSkill : CharacterRely.Content.SkillSyste
         stepPrepared = true;
     }
 
+    // 控制键不变时原版未必发送位移。同步碰撞后的真实位置与速度，让服务端和旁观者共用原版移动逻辑。
+    private void SyncDashMovement()
+    {
+        if (Main.netMode == NetmodeID.MultiplayerClient && Player.whoAmI == Main.myPlayer
+            && Player.active && !Player.dead)
+            NetMessage.SendData(MessageID.PlayerControls, number: Player.whoAmI);
+    }
+
     protected override void UpdateActive()
     {
         if (Player.dead || !Owner.IsSelected || ((Mokou)Owner).IsNirvana || Player.CCed
@@ -188,6 +198,9 @@ public sealed class MokouSacrificeStrikeSkill : CharacterRely.Content.SkillSyste
                 remainingDistance -= Vector2.Distance(stepStart, Player.Center);
                 stepPrepared = false;
                 if (++phaseTicks >= MaxDashTicks || hitWall || remainingDistance <= 0.5f) BeginRecovery();
+                // 连续两帧位移小于焰尾的 96 像素断点。首帧、刹停和撞墙当帧立即校正。
+                if (phase == DashPhase.Recovery || phaseTicks == 1 || phaseTicks % 2 == 0)
+                    SyncDashMovement();
             }
             if (phase == DashPhase.Travel)
             {
@@ -251,7 +264,12 @@ public sealed class MokouSacrificeStrikeSkill : CharacterRely.Content.SkillSyste
     {
         if (hitbox != null && hitbox.active && hitbox.identity == hitboxIdentity && hitbox.owner == Player.whoAmI
             && hitbox.ModProjectile is MokouSacrificeDashProjectile dash)
+        {
             dash.Finish(Player.Center);
+            // 此时还在玩家更新阶段，弹幕进入自己的更新时会清空 netUpdate。
+            if (Main.netMode == NetmodeID.MultiplayerClient && Player.whoAmI == Main.myPlayer)
+                NetMessage.SendData(MessageID.SyncProjectile, number: hitbox.whoAmI);
+        }
         hitbox = null;
     }
 
@@ -291,6 +309,7 @@ public sealed class MokouSacrificeStrikeSkill : CharacterRely.Content.SkillSyste
             foreach (Projectile p in Main.ActiveProjectiles) if (IsCastEffect(p)) p.Kill();
         if (interrupted && phase == DashPhase.Travel && Player.velocity.LengthSquared() > 36f)
             Player.velocity = Player.velocity.SafeNormalize(Vector2.Zero) * 6f;
+        if (interrupted && phase == DashPhase.Travel) SyncDashMovement();
         dashInput.Clear();
         ResetPose();
         phase = DashPhase.Ready;
@@ -299,5 +318,35 @@ public sealed class MokouSacrificeStrikeSkill : CharacterRely.Content.SkillSyste
         RemainingDashes = 0;
         EmpoweredCast = false;
         ((Mokou)Owner).CompleteSkillLifeUse(this);
+    }
+
+    internal bool HasVisualPose => IsActive && phase is DashPhase.Travel or DashPhase.Recovery;
+    internal bool Recovering => phase == DashPhase.Recovery;
+    internal int VisualTick => phaseTicks;
+    internal int VisualFacing => facing;
+    internal float VisualAngle => dashDirection.ToRotation();
+    private bool remoteRecovering;
+
+    internal void ApplyRemotePose(int tick, float angle, bool recovering)
+    {
+        if (!ReferenceEquals(animator, Owner.Animator)) ClearRemotePose();
+        animator = Owner.Animator;
+        if (poseLayer == null)
+        {
+            poseLayer = new MokouSacrificePose(animator.Skeleton);
+            animator.WorldPoseApplied += ApplyPoseLayer;
+        }
+        else if (remoteRecovering != recovering) poseLayer.Capture();
+        remoteRecovering = recovering;
+        if (recovering) poseLayer.Release(tick / (float)RecoveryTicks);
+        else poseLayer.Travel(Math.Min(tick, MaxDashTicks), angle.ToRotationVector2());
+        animator.RefreshWorldPose();
+    }
+
+    internal void ClearRemotePose()
+    {
+        ResetPose();
+        remoteRecovering = false;
+        animator = null;
     }
 }

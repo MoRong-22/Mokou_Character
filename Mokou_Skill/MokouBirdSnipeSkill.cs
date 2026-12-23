@@ -104,21 +104,34 @@ public sealed class MokouBirdSnipeSkill : CharacterRely.Content.SkillSystem.Skil
 
     internal void UpdatePose()
     {
-        if (!IsPerformingAction) return;
+        if (IsPerformingAction) ApplyAim(ElapsedTicks, facing, aim, lastShotTick);
+    }
+
+    internal int VisualFacing => facing;
+    internal float VisualAngle => aim.ToRotation();
+    internal int LastShotTick => lastShotTick;
+
+    internal void ApplyRemotePose(int tick, int direction, float angle, int shotTick)
+    {
+        ApplyAim(tick, direction, angle.ToRotationVector2(), shotTick);
+    }
+
+    private void ApplyAim(int tick, int direction, Vector2 forward, int shotTick)
+    {
         SpinePlayer animator = Owner.Animator;
         if (animator is not { IsDisposed: false }) return;
         if (!ReferenceEquals(posedAnimator, animator)) { ClearPose(); posedAnimator = animator; }
-        animator.FlipX = facing < 0;
-        float recoil = 1f - MokouSkillMotion.Smooth((ElapsedTicks - lastShotTick) / 5f);
+        animator.FlipX = direction < 0;
+        float recoil = 1f - MokouSkillMotion.Smooth((tick - shotTick) / 5f);
         animator.SetBoneRotationOffset("front_arm", 0f);
         animator.SetBoneRotationOffset("front_hand", 0f);
-        MokouSkillMotion.AimBone(animator, "front_arm", aim.RotatedBy(-0.15f * facing * recoil), facing);
-        MokouSkillMotion.AimBone(animator, "front_hand", aim, facing);
+        MokouSkillMotion.AimBone(animator, "front_arm", forward.RotatedBy(-0.15f * direction * recoil), direction);
+        MokouSkillMotion.AimBone(animator, "front_hand", forward, direction);
         animator.SetBoneRotationOffset("back_arm", 0.35f);
         animator.SetBoneRotationOffset("body_1", -0.09f * recoil);
     }
 
-    private void ClearPose()
+    internal void ClearPose()
     {
         if (posedAnimator is { IsDisposed: false } animator)
         {

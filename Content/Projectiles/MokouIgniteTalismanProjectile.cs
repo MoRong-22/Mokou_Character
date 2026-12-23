@@ -15,10 +15,12 @@ namespace Mokou_Character.Skill;
 /// <summary>火符：飞行 → 贴敌燃烧或落地 → 自己拾取。接触效果只由单机/服务器判定。</summary>
 public sealed class MokouIgniteTalismanProjectile : ModProjectile
 {
+    internal const byte PickupRequest = 12;
+    private const int RetryTicks = 12;
     private const int Flying = 0, Grounded = 1, Attached = 2, Consumed = 3;
     private int State { get => (int)Projectile.ai[0]; set => Projectile.ai[0] = value; }
     private Asset<Effect> flame;
-    private int groundedTicks;
+    private int groundedTicks, pickupRetry;
     private Vector2 previousCenter, attachOffset;
     public override string Texture => "Mokou_Character/Assets/Skills/IgniteTalisman";
 
@@ -30,6 +32,7 @@ public sealed class MokouIgniteTalismanProjectile : ModProjectile
         Projectile.DamageType = DamageClass.Magic;
         Projectile.penetrate = -1;
         Projectile.tileCollide = true;
+        Projectile.netImportant = true;
         Projectile.ignoreWater = true;
         Projectile.timeLeft = MokouIgniteSkill.GroundTicks;
     }
@@ -67,19 +70,27 @@ public sealed class MokouIgniteTalismanProjectile : ModProjectile
             if (Projectile.velocity.LengthSquared() > 0.001f)
                 Projectile.rotation = IgniteTalismanMotion.Rotation(Projectile.velocity);
         }
-        else if (State == Grounded) groundedTicks++;
+        else if (State == Grounded)
+        {
+            groundedTicks++;
+            if (pickupRetry > 0) pickupRetry--;
+            if (Main.netMode == NetmodeID.MultiplayerClient && Projectile.owner == Main.myPlayer
+                && pickupRetry == 0 && CanPickUp(owner))
+            {
+                // 先提交接触这一帧的位置，避免快速掠过时服务器在两次位置更新之间错过拾取。
+                NetMessage.SendData(MessageID.PlayerControls, number: owner.whoAmI);
+                ModPacket packet = Mod.GetPacket();
+                packet.Write(PickupRequest);
+                packet.Write(Projectile.identity);
+                packet.Send();
+                pickupRetry = RetryTicks;
+            }
+        }
 
         if (Main.netMode != NetmodeID.MultiplayerClient && State is Flying or Grounded)
         {
             // 优先处理自己接触的落地符纸；飞行中的火符不会在出生处被自己吃掉。
-            if (State == Grounded && groundedTicks >= IgniteTalismanMotion.PickupDelayTicks
-                && Projectile.Hitbox.Intersects(owner.Hitbox))
-            {
-                State = Consumed;
-                owner.GetModPlayer<Mokou>().AddSelfExplosionStacks(1);
-                Projectile.Kill();
-                return;
-            }
+            if (TryPickUp(owner)) return;
             foreach (NPC npc in Main.ActiveNPCs)
             {
                 if (!npc.CanBeChasedBy() || !Touches(npc.Hitbox)) continue;
@@ -93,11 +104,52 @@ public sealed class MokouIgniteTalismanProjectile : ModProjectile
                 Projectile.velocity = Vector2.Zero;
                 Projectile.tileCollide = false;
                 Projectile.timeLeft = MokouIgniteSkill.BurnTicks;
-                Projectile.netUpdate = true;
+                SyncState();
                 break;
             }
         }
         previousCenter = Projectile.Center;
+    }
+
+    private bool CanPickUp(Player owner) => Projectile.active && Projectile.owner == owner.whoAmI
+        && State == Grounded && groundedTicks >= IgniteTalismanMotion.PickupDelayTicks
+        && owner.active && !owner.dead && Projectile.Hitbox.Intersects(owner.Hitbox)
+        && owner.GetModPlayer<Mokou>().IsSelected;
+
+    // 自动检测与客户端的接触通知共用一次结算，客户端不能指定领取人或增加层数。
+    private bool TryPickUp(Player owner)
+    {
+        if (Main.netMode == NetmodeID.MultiplayerClient || !CanPickUp(owner)) return false;
+        State = Consumed;
+        owner.GetModPlayer<Mokou>().AddSelfExplosionStacks(1);
+        Projectile.Kill();
+        return true;
+    }
+
+    internal static void HandlePickup(BinaryReader reader, int sender)
+    {
+        int identity = reader.ReadInt32();
+        if (Main.netMode != NetmodeID.Server || (uint)sender >= Main.maxPlayers || identity < 0) return;
+        foreach (Projectile p in Main.ActiveProjectiles)
+        {
+            if (p.owner != sender || p.identity != identity
+                || p.ModProjectile is not MokouIgniteTalismanProjectile seal) continue;
+            seal.TryPickUp(Main.player[sender]);
+            return;
+        }
+    }
+
+    // 该弹幕归投掷者所有，服务器的 netUpdate 和 Kill() 不会替拥有者发包。
+    private void SyncState()
+    {
+        if (Main.netMode == NetmodeID.Server)
+            NetMessage.SendData(MessageID.SyncProjectile, number: Projectile.whoAmI);
+    }
+
+    public override void OnKill(int timeLeft)
+    {
+        if (Main.netMode == NetmodeID.Server)
+            NetMessage.SendData(MessageID.KillProjectile, number: Projectile.identity, number2: Projectile.owner);
     }
 
     private bool Touches(Rectangle target)
@@ -126,9 +178,10 @@ public sealed class MokouIgniteTalismanProjectile : ModProjectile
             Projectile.Bottom = bottom;
             groundedTicks = 0;
             Projectile.velocity = Vector2.Zero;
+            Projectile.tileCollide = false;
             Projectile.rotation = MathHelper.PiOver2;
             Projectile.timeLeft = MokouIgniteSkill.GroundTicks;
-            Projectile.netUpdate = true;
+            SyncState();
         }
         return false;
     }
@@ -137,6 +190,7 @@ public sealed class MokouIgniteTalismanProjectile : ModProjectile
     {
         writer.Write(attachOffset.X); writer.Write(attachOffset.Y);
         writer.Write(Projectile.rotation);
+        if (State is Grounded or Attached) writer.Write((ushort)Projectile.timeLeft);
     }
 
     public override void ReceiveExtraAI(BinaryReader reader)
@@ -144,7 +198,10 @@ public sealed class MokouIgniteTalismanProjectile : ModProjectile
         attachOffset = new Vector2(reader.ReadSingle(), reader.ReadSingle());
         Projectile.rotation = reader.ReadSingle();
         Projectile.tileCollide = State == Flying;
+        if (State is Grounded or Attached) Projectile.timeLeft = reader.ReadUInt16();
         if (State == Grounded) { Projectile.width = 28; Projectile.height = 12; }
+        // 同步创建的弹幕不经过本机 OnSpawn，第一帧的扫掠起点应是投符位置。
+        previousCenter = Projectile.Center;
     }
 
     public override bool PreDraw(ref Color lightColor)

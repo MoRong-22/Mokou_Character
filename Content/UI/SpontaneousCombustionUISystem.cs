@@ -45,9 +45,18 @@ public sealed class SpontaneousCombustionUISystem : ModSystem
     {
         if (!TryGetCharacter(context, out Mokou character)) return;
         int percent = (int)MathF.Floor(character.SpontaneousCombustionProgress * 100f + 0.0001f);
-        // 文字位于上缘火舌之外，装配菜单稍后绘制，会自然遮住这一层。
-        Utils.DrawBorderString(context.SpriteBatch, MokouText.Format("UI.CombustionProgress", percent),
-            new Vector2(context.Bounds.Center.X, context.Bounds.Top - 39f),
-            percent >= 100 ? character.fire_lightColor : Color.White, 0.65f, 0.5f);
+        // 两个资源分别计数，怒意可以高于八点，不把它画成有上限的进度条。
+        string heat = MokouText.Format("UI.CombustionProgress", percent);
+        string rage = MokouText.Format("UI.Rage", character.SelfExplosionStacks);
+        var batch = context.SpriteBatch;
+        Vector2 top = new(context.Bounds.Center.X, context.Bounds.Top - 42);
+        Color lit = Color.Lerp(character.fire_lightColor, Color.White, .35f);
+        MokouSpellCardDrawing.Label(batch, heat, top - new Vector2(46, 0), .62f, 127,
+            percent >= 100 ? lit : Color.White);
+        var pixel = Terraria.GameContent.TextureAssets.MagicPixel.Value;
+        batch.Draw(pixel, top + new Vector2(26, 0), null, lit, MathHelper.PiOver4,
+            pixel.Size() / 2f, new Vector2(5) / pixel.Size(), Microsoft.Xna.Framework.Graphics.SpriteEffects.None, 0f);
+        MokouSpellCardDrawing.Label(batch, rage, top + new Vector2(79, 0), .62f, 85,
+            character.SelfExplosionStacks > 0 ? new Color(255, 199, 136) : Color.LightGray);
     }
 }

@@ -164,7 +164,7 @@ public sealed class MokouKafuuKaiseyKickProjectile : ModProjectile
         if (!character.IsSelected) return false;
         var animator = character.Animator;
         if (animator == null || animator.IsDisposed) return false;
-        animator.FlipX = player.direction < 0;
+        animator.FlipX = character.DrawDirection < 0;
         animator.RefreshWorldPose();
         if (!animator.TryGetBoneTransform("front_foot", out Matrix footTransform)
             || !animator.TryGetBoneTransform("body_2", out Matrix pivotTransform)) return false;

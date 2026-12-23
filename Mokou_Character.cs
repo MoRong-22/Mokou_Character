@@ -37,6 +37,18 @@ namespace Mokou_Character
 				return;
 			}
 
+			if (messageType == Mokou.VisualStatePacket)
+			{
+				Mokou.HandleVisualState(this, reader, whoAmI);
+				return;
+			}
+
+			if (messageType == MokouIgniteTalismanProjectile.PickupRequest)
+			{
+				MokouIgniteTalismanProjectile.HandlePickup(reader, whoAmI);
+				return;
+			}
+
 			if (messageType is IgniteDetonation.RequestPacket or IgniteDetonation.ResultPacket)
 			{
 				IgniteDetonation.Handle(this, messageType, reader, whoAmI);

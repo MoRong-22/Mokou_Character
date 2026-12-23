@@ -46,11 +46,13 @@ public partial class Mokou
     /// <summary>只在焚身/重现期间改变本体透明度，不关闭角色绘制开关，防止露出原版小人。</summary>
     private bool DrawResurrectionBody(GraphicsDevice device)
     {
-        if (!IsSelected || !IsDrawEnabled || Main.dedServ || Player.dead || IsNirvana) return false;
+        if (!IsSelected || !IsDrawEnabled || Main.dedServ || Player.dead || DrawNirvana) return false;
         float opacity;
         if (IsResurrecting) opacity = ResurrectionSkill.BodyOpacity;
         else if (ResurrectionVisual?.Projectile.active == true && ResurrectionVisual.ControlsBody(Player))
             opacity = ResurrectionVisual.BodyOpacity;
+        else if (IsRemoteVisualAction(VisualAction.Resurrection))
+            opacity = ResurrectionRules.BodyOpacity(RemoteVisualTick, remoteVisual.Detail != 0);
         else return false;
 
         if (opacity >= 0.999f) base.DrawCharacter(device);
@@ -58,7 +60,7 @@ public partial class Mokou
         {
             // 火焰包裹时轮廓先烧暗；出场时随透明度恢复原色。
             Color tint = Color.Lerp(new Color(70, 30, 24), Color.White, opacity) * opacity;
-            Animator.FlipX = Player.direction < 0;
+            Animator.FlipX = DrawDirection < 0;
             Animator.Draw(device, Player.Bottom - Main.screenPosition, scale: CharacterScale,
                 color: tint, viewMatrix: Main.GameViewMatrix.TransformationMatrix);
         }

@@ -1,0 +1,13 @@
+C:\Users\Wrk07\OneDrive\文档\My Games\Terraria\tModLoader\ModSources\Mokou_Character\bin\Release\net8.0\Mokou_Character.deps.json
+C:\Users\Wrk07\OneDrive\文档\My Games\Terraria\tModLoader\ModSources\Mokou_Character\bin\Release\net8.0\Mokou_Character.dll
+C:\Users\Wrk07\OneDrive\文档\My Games\Terraria\tModLoader\ModSources\Mokou_Character\bin\Release\net8.0\Mokou_Character.pdb
+C:\Users\Wrk07\OneDrive\文档\My Games\Terraria\tModLoader\ModSources\Mokou_Character\obj\Release\net8.0\Mokou_Character.csproj.AssemblyReference.cache
+C:\Users\Wrk07\OneDrive\文档\My Games\Terraria\tModLoader\ModSources\Mokou_Character\obj\Release\net8.0\Mokou_Character.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\Wrk07\OneDrive\文档\My Games\Terraria\tModLoader\ModSources\Mokou_Character\obj\Release\net8.0\Mokou_Character.AssemblyInfoInputs.cache
+C:\Users\Wrk07\OneDrive\文档\My Games\Terraria\tModLoader\ModSources\Mokou_Character\obj\Release\net8.0\Mokou_Character.AssemblyInfo.cs
+C:\Users\Wrk07\OneDrive\文档\My Games\Terraria\tModLoader\ModSources\Mokou_Character\obj\Release\net8.0\Mokou_Character.csproj.CoreCompileInputs.cache
+C:\Users\Wrk07\OneDrive\文档\My Games\Terraria\tModLoader\ModSources\Mokou_Character\obj\Release\net8.0\Mokou_Character.sourcelink.json
+C:\Users\Wrk07\OneDrive\文档\My Games\Terraria\tModLoader\ModSources\Mokou_Character\obj\Release\net8.0\Mokou_Character.dll
+C:\Users\Wrk07\OneDrive\文档\My Games\Terraria\tModLoader\ModSources\Mokou_Character\obj\Release\net8.0\refint\Mokou_Character.dll
+C:\Users\Wrk07\OneDrive\文档\My Games\Terraria\tModLoader\ModSources\Mokou_Character\obj\Release\net8.0\Mokou_Character.pdb
+C:\Users\Wrk07\OneDrive\文档\My Games\Terraria\tModLoader\ModSources\Mokou_Character\obj\Release\net8.0\ref\Mokou_Character.dll

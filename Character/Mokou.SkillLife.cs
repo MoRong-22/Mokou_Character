@@ -39,6 +39,11 @@ public partial class Mokou
         return false;
     }
 
+    // 界面优先显示本次起手锁定的强化。尚未起手时，已被其他技能占用的自燃不能再次使用。
+    internal bool HasCombustionFor(CharacterSkill skill)
+        => skillLifeUses != null && skillLifeUses.TryGetValue(skill, out var use)
+            ? use.Empowered : Jintai_Shizen_Hakka_Active && ReservedEmpowerment == null;
+
     private SkillLifeUse ReservedEmpowerment
     {
         get
@@ -206,6 +211,9 @@ public partial class Mokou
     public override ModPlayer Clone(Player newEntity)
     {
         var clone = (Mokou)base.Clone(newEntity);
+        clone.remoteVisual = clone.lastSentVisual = default;
+        clone.appliedAction = VisualAction.None;
+        clone.remoteReceivedAt = clone.lastSentAt = 0;
         clone.skillLifeUses = null;
         clone.startingLifeUse = null;
         clone.startingSkillLifeUse = false;

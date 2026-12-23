@@ -28,6 +28,11 @@ public sealed partial class MokouIgniteSkill
     {
         if (!IsThrowing) return;
         Player.ChangeDir(throwFacing);
+        BindThrowPose();
+    }
+
+    private void BindThrowPose()
+    {
         SpinePlayer animator = Owner.Animator;
         animator.FlipX = throwFacing < 0;
         if (ReferenceEquals(animator, throwAnimator)) return;
@@ -40,6 +45,7 @@ public sealed partial class MokouIgniteSkill
     private void ApplyThrowPose()
     {
         if (IsThrowing) throwPose?.Apply(ElapsedTicks, throwVelocity, throwFacing);
+        else if (remoteThrowTick >= 0) throwPose?.Apply(remoteThrowTick, throwVelocity, throwFacing);
     }
 
     private bool ReleaseTalisman()
@@ -59,5 +65,23 @@ public sealed partial class MokouIgniteSkill
             throwAnimator.WorldPoseApplied -= ApplyThrowPose;
         throwAnimator = null;
         throwPose = null;
+    }
+
+    private int remoteThrowTick = -1;
+    internal int VisualFacing => throwFacing;
+    internal float VisualAngle => throwVelocity.ToRotation();
+
+    internal void ApplyRemoteThrowPose(int tick, int direction, float angle)
+    {
+        remoteThrowTick = tick;
+        throwFacing = direction;
+        throwVelocity = angle.ToRotationVector2();
+        BindThrowPose();
+    }
+
+    internal void ClearRemoteThrowPose()
+    {
+        remoteThrowTick = -1;
+        ClearThrowPose();
     }
 }

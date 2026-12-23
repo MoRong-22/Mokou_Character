@@ -149,6 +149,8 @@ public sealed class MokouPhoenixPossessionSkill : CharacterRely.Content.SkillSys
         ((Mokou)Owner).CompleteSkillLifeUse(this);
     }
 
+    internal void ClearRemotePose() => ClearPose();
+
     private void ClearPose()
     {
         if (animator != null && !animator.IsDisposed)
@@ -206,5 +208,11 @@ public sealed class MokouPhoenixPossessionSkill : CharacterRely.Content.SkillSys
             return true;
         }
         return false;
+    }
+
+    internal void ApplyRemotePose(int tick)
+    {
+        animator = Owner.Animator;
+        ApplyPose(MathHelper.Clamp(tick / (float)ChantTicks, 0f, 1f));
     }
 }
