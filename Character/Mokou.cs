@@ -345,7 +345,8 @@ public partial class Mokou : CharacterLib
         if (IsSelected)
         {
             CapturePassiveRecoveryRate();
-            Player.statDefense *= 0f;
+            // 妹红保留一半装备防御，不将防御转换为额外生命。
+            Player.statDefense *= 0.5f;
         }
         #endregion
         ApplyPhoenixFlight();
@@ -407,33 +408,25 @@ public partial class Mokou : CharacterLib
         Player.velocity = Vector2.Zero;
     }
     #endregion
-    
+
+    // 敌怪接触和弹幕共用减伤后的单次伤害上限。
+    internal void LimitIncomingDamage(ref Player.HurtModifiers modifiers)
+    {
+        if (IsSelected)
+            modifiers.SetMaxDamage(Math.Max(1, Player.statLifeMax2 / 4));
+    }
 }
 
 #region 限伤
 public class Mokou_DamageModify_Projectile : GlobalProjectile
 {
     public override void ModifyHitPlayer(Projectile projectile, Player target, ref Player.HurtModifiers modifiers)
-    {
-        if (!target.GetModPlayer<Mokou>().IsSelected)
-            return;
-        int maxDamage = Math.Max(
-            1, (int)(target.statLifeMax2 * 0.3f));
-
-        modifiers.SetMaxDamage(maxDamage);
-    }
+        => target.GetModPlayer<Mokou>().LimitIncomingDamage(ref modifiers);
 }
 
 public class Mokou_DamageModify_NPC : GlobalNPC
 {
     public override void ModifyHitPlayer(NPC npc, Player target, ref Player.HurtModifiers modifiers)
-    {
-        if (!target.GetModPlayer<Mokou>().IsSelected)
-            return;
-        int maxDamage = Math.Max(
-            1, (int)(target.statLifeMax2 * 0.3f));
-
-        modifiers.SetMaxDamage(maxDamage);
-    }
+        => target.GetModPlayer<Mokou>().LimitIncomingDamage(ref modifiers);
 }
 #endregion

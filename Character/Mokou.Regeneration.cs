@@ -7,9 +7,9 @@ namespace Mokou_Character.Character;
 public partial class Mokou
 {
     /// <summary>独立回血的基础速率，单位为生命/秒；不使用原版 lifeRegen 计数。</summary>
-    public const int BasePassiveRecoveryPerSecond = 3;
-    /// <summary>防御清零前，每满 8 点防御额外恢复 1 生命/秒。</summary>
-    public const int DefensePerRecoveryPoint = 8;
+    public const int BasePassiveRecoveryPerSecond = 6;
+    /// <summary>装备防御减半前，每满 4 点防御额外恢复 1 生命/秒。</summary>
+    public const int DefensePerRecoveryPoint = 4;
 
     private int passiveRecoveryPerSecond = BasePassiveRecoveryPerSecond;
     private int passiveRecoveryUnits;

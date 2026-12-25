@@ -118,8 +118,8 @@ Passives: {
 		Description:
 			'''
 			The Hourai Elixir made Mokou immortal. The remaining durations of Bleeding and Rabies are halved each tick.
-			Defense is reduced to zero. Before it is removed, each 8 defense adds 1 life per second to a base of 3 innate regeneration. Below 50% life, innate regeneration is multiplied by 1.5; at or below 10%, it doubles. This stacks multiplicatively with Phoenix Form.
-			Normal regeneration still applies. Continuous healing pauses at full Combustion. A single hit from an enemy or hostile projectile cannot deal more than 30% of maximum life.
+			Mokou retains half of her equipment defense and gains no bonus life from defense. Every 4 equipment defense before halving adds 1 life per second to a base of 6 innate regeneration. Below 50% life, innate regeneration is multiplied by 1.5; at or below 10%, it doubles. This stacks multiplicatively with Phoenix Form.
+			Normal regeneration still applies. Continuous healing pauses at full Combustion. A single hit from an enemy or hostile projectile cannot deal more than 25% of maximum life.
 			'''
 	}
 

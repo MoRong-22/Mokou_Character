@@ -56,8 +56,11 @@ public sealed class MokouKafuuKaiseyKickSkill : CharacterRely.Content.SkillSyste
     // 只在起手时判定，地面技能自行升空后仍继续原本的旋踢流程。
     private bool startedAirborne;
     private Vector2 diveTarget, diveDirection, diveVelocity;
-    /// <summary>落地收势后可恢复移动；火柱及其飞弹仍属于本次技能，全部结束后才结算强化。</summary>
-    public bool IsPerformingAction => IsActive && !actionReleased;
+    /// <summary>追击等待和落地收势期间可恢复输入；火柱及其飞弹仍属于本次技能，全部结束后才结算强化。</summary>
+    // 地面旋踢后的追击窗口保留输入判定，但不再锁住移动、普攻和其他技能。
+    private bool AwaitingFollowUp => !startedAirborne && !isLanding && !diveRequested
+        && ElapsedTicks > ChargeTicks + RiseTicks + SpinTicks;
+    public bool IsPerformingAction => IsActive && !actionReleased && !AwaitingFollowUp;
 
     private bool ExplosionActive => landingExplosion != null && landingExplosion.active
         && landingExplosion.identity == landingExplosionIdentity && landingExplosion.owner == Player.whoAmI
@@ -234,10 +237,11 @@ public sealed class MokouKafuuKaiseyKickSkill : CharacterRely.Content.SkillSyste
     /// <summary>按当前装配槽读取新的按下事件；不写死 C 键，也不再次调用扣费入口。</summary>
     private void ReadFollowUpInput()
     {
+        var character = (Mokou)Owner;
         if (ElapsedTicks <= 1 || diveRequested || isLanding || Main.dedServ
             || Player.whoAmI != Main.myPlayer || Main.gameMenu || Main.gamePaused
             || Main.blockInput || Main.drawingPlayerChat || Main.editSign || Main.editChest
-            || Main.playerInventory || Player.mouseInterface) return;
+            || Main.playerInventory || Player.mouseInterface || character.HasBlockingSkillAction(this)) return;
 
         for (int slot = 0; slot < SkillKeybindSystem.SlotKeys.Count; slot++)
         {
